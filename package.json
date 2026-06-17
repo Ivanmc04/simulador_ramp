@@ -1,0 +1,27 @@
+{
+  "name": "simulador-ramp",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Simulador Interactivo de Cumplimiento de la Regla de Asignación Mínima Prioritaria (RAMP) — Art. 198.1–198.6 COOTAD, D.E. 392, Acuerdo MEF-MEF-2026-0012-A.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "jspdf": "^2.5.2",
+    "jspdf-autotable": "^3.8.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "recharts": "^2.12.7",
+    "xlsx-js-style": "^1.2.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "autoprefixer": "^10.4.19",
+    "postcss": "^8.4.39",
+    "tailwindcss": "^3.4.6",
+    "vite": "^5.3.4"
+  }
+}

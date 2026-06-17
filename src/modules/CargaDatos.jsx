@@ -1,0 +1,326 @@
+import React, { useRef, useState } from 'react';
+import { SectionTitle, Badge, VacioHint, NumberInput } from '../components/ui.jsx';
+import { etiquetaPartida, clasificarPartida } from '../constants/clasificador.js';
+import { fmtUSD } from '../utils/formato.js';
+import { leerWorkbook, parsearHoja } from '../utils/parsearExcel.js';
+import { extraerTextoPDF, parsearTextoPDF } from '../utils/parsearPDF.js';
+
+const COLS = [
+  ['inicial', 'P. Inicial'],
+  ['reformas', 'Reformas'],
+  ['codificado', 'P. Codificado'],
+  ['devengado', 'Devengado'],
+  ['pagado', 'Pagado'],
+];
+
+// Módulo 1 — Tres vías de ingreso de la cédula presupuestaria.
+export default function CargaDatos({ presupuesto }) {
+  const [via, setVia] = useState('manual');
+  return (
+    <div>
+      <SectionTitle
+        titulo="Carga de datos"
+        articulo="Cédula presupuestaria · ingreso manual, Excel (e-SIGEF) o PDF"
+      >
+        <div className="flex gap-1 rounded-lg bg-slate-200 p-1 text-sm">
+          {[
+            ['manual', 'Manual'],
+            ['excel', 'Excel'],
+            ['pdf', 'PDF'],
+          ].map(([k, l]) => (
+            <button
+              key={k}
+              onClick={() => setVia(k)}
+              className={`rounded-md px-3 py-1 font-medium ${
+                via === k ? 'bg-white text-ramp-700 shadow-sm' : 'text-slate-600'
+              }`}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+      </SectionTitle>
+
+      {via === 'excel' && <CargaExcel presupuesto={presupuesto} />}
+      {via === 'pdf' && <CargaPDF presupuesto={presupuesto} />}
+
+      <TablaPartidas presupuesto={presupuesto} />
+    </div>
+  );
+}
+
+// --- Tabla editable de partidas (común a las tres vías) ----------------------
+function TablaPartidas({ presupuesto }) {
+  const { partidas, addPartida, updatePartida, removePartida } = presupuesto;
+
+  return (
+    <div className="mt-4">
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="text-sm font-semibold text-slate-600">
+          Partidas registradas ({partidas.length})
+        </h3>
+        <button className="btn-primary" onClick={addPartida}>
+          + Agregar partida
+        </button>
+      </div>
+
+      {partidas.length === 0 ? (
+        <VacioHint>
+          No hay partidas. Use “+ Agregar partida”, cargue un Excel/PDF, o pulse
+          “Cargar datos de ejemplo”.
+        </VacioHint>
+      ) : (
+        <div className="card overflow-x-auto">
+          <table className="min-w-full divide-y divide-slate-200">
+            <thead className="bg-slate-50">
+              <tr>
+                <th className="th">Código</th>
+                <th className="th">Clasificación</th>
+                <th className="th">Descripción</th>
+                {COLS.map(([, l]) => (
+                  <th key={l} className="th text-right">
+                    {l}
+                  </th>
+                ))}
+                <th className="th"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {partidas.map((p) => {
+                const et = etiquetaPartida(p.codigo);
+                const c = clasificarPartida(p.codigo);
+                return (
+                  <tr key={p.id} className={c.esItemProhibido ? 'bg-rose-50' : ''}>
+                    <td className="td">
+                      <input
+                        className="input w-24"
+                        value={p.codigo}
+                        placeholder="73.02.04"
+                        onChange={(e) => updatePartida(p.id, 'codigo', e.target.value)}
+                      />
+                    </td>
+                    <td className="td">
+                      {p.codigo ? (
+                        <div className="flex flex-col items-start gap-0.5">
+                          <Badge tono={et.tono}>{et.texto}</Badge>
+                          {!c.esCodigoOficial && (
+                            <span
+                              className="text-[10px] text-amber-600"
+                              title="El código no consta en el Clasificador Presupuestario del MEF (2025)"
+                            >
+                              ⚠ no consta en clasificador
+                            </span>
+                          )}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="td">
+                      <input
+                        className="input min-w-[200px]"
+                        value={p.descripcion}
+                        placeholder="Detalle del gasto"
+                        onChange={(e) =>
+                          updatePartida(p.id, 'descripcion', e.target.value)
+                        }
+                      />
+                    </td>
+                    {COLS.map(([campo]) => (
+                      <td key={campo} className="td text-right">
+                        <NumberInput
+                          className="input w-28 text-right"
+                          value={p[campo]}
+                          onChange={(n) => updatePartida(p.id, campo, n)}
+                        />
+                      </td>
+                    ))}
+                    <td className="td">
+                      <button
+                        className="btn-ghost text-rose-600"
+                        title="Eliminar"
+                        onClick={() => removePartida(p.id)}
+                      >
+                        ✕
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// --- Vía B: Carga Excel ------------------------------------------------------
+function CargaExcel({ presupuesto }) {
+  const inputRef = useRef(null);
+  const [wb, setWb] = useState(null);
+  const [hojas, setHojas] = useState([]);
+  const [hoja, setHoja] = useState('');
+  const [preview, setPreview] = useState(null);
+  const [error, setError] = useState('');
+
+  const onFile = async (e) => {
+    setError('');
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const { wb, hojas } = await leerWorkbook(file);
+      setWb(wb);
+      setHojas(hojas);
+      const primera = hojas[0];
+      setHoja(primera);
+      setPreview(parsearHoja(wb, primera));
+    } catch (err) {
+      setError('No se pudo leer el archivo: ' + err.message);
+    }
+  };
+
+  const cambiarHoja = (nombre) => {
+    setHoja(nombre);
+    setPreview(parsearHoja(wb, nombre));
+  };
+
+  return (
+    <div className="card space-y-3 p-4">
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".xlsx,.xls,.csv"
+        className="hidden"
+        onChange={onFile}
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn-secondary" onClick={() => inputRef.current?.click()}>
+          Seleccionar archivo Excel/CSV
+        </button>
+        {hojas.length > 1 && (
+          <select
+            className="input w-auto"
+            value={hoja}
+            onChange={(e) => cambiarHoja(e.target.value)}
+          >
+            {hojas.map((h) => (
+              <option key={h} value={h}>
+                {h}
+              </option>
+            ))}
+          </select>
+        )}
+        <span className="text-xs text-slate-500">
+          Mapeo automático de columnas de la cédula e-SIGEF.
+        </span>
+      </div>
+
+      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {preview && <PreviewImport preview={preview} presupuesto={presupuesto} />}
+    </div>
+  );
+}
+
+// --- Vía C: Carga PDF --------------------------------------------------------
+function CargaPDF({ presupuesto }) {
+  const inputRef = useRef(null);
+  const [preview, setPreview] = useState(null);
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState('');
+
+  const onFile = async (e) => {
+    setError('');
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCargando(true);
+    try {
+      const paginas = await extraerTextoPDF(file);
+      setPreview(parsearTextoPDF(paginas));
+    } catch (err) {
+      setError(
+        'No se pudo procesar el PDF: ' +
+          err.message +
+          '. Sugerencia: utilice el ingreso manual o un archivo Excel.'
+      );
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  return (
+    <div className="card space-y-3 p-4">
+      <input ref={inputRef} type="file" accept=".pdf" className="hidden" onChange={onFile} />
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn-secondary" onClick={() => inputRef.current?.click()}>
+          Seleccionar archivo PDF
+        </button>
+        <span className="text-xs text-slate-500">
+          Extracción heurística con PDF.js. Revise la previsualización antes de importar.
+        </span>
+      </div>
+      {cargando && <p className="text-sm text-slate-500">Procesando PDF…</p>}
+      {error && <p className="text-sm text-rose-600">{error}</p>}
+      {preview && <PreviewImport preview={preview} presupuesto={presupuesto} />}
+    </div>
+  );
+}
+
+// --- Previsualización + confirmación de importación --------------------------
+function PreviewImport({ preview, presupuesto }) {
+  const { partidas, advertencias } = preview;
+  const total = partidas.reduce((s, p) => s + (p.codificado || 0), 0);
+
+  return (
+    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-semibold text-slate-700">
+          {partidas.length} partida(s) detectada(s) · codificado {fmtUSD(total)}
+        </span>
+        <div className="flex gap-2">
+          <button
+            className="btn-secondary"
+            disabled={!partidas.length}
+            onClick={() => presupuesto.agregarPartidas(partidas)}
+          >
+            Añadir a las existentes
+          </button>
+          <button
+            className="btn-primary"
+            disabled={!partidas.length}
+            onClick={() => presupuesto.reemplazarPartidas(partidas)}
+          >
+            Reemplazar todo
+          </button>
+        </div>
+      </div>
+      {advertencias?.map((a, i) => (
+        <p key={i} className="text-xs text-amber-700">
+          ⚠ {a}
+        </p>
+      ))}
+      {partidas.length > 0 && (
+        <div className="mt-2 max-h-48 overflow-auto rounded border border-slate-200 bg-white">
+          <table className="min-w-full text-xs">
+            <thead className="sticky top-0 bg-slate-100">
+              <tr>
+                <th className="th">Código</th>
+                <th className="th">Descripción</th>
+                <th className="th text-right">Codificado</th>
+                <th className="th text-right">Devengado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {partidas.slice(0, 50).map((p, i) => (
+                <tr key={i} className="border-t border-slate-100">
+                  <td className="td">{p.codigo}</td>
+                  <td className="td">{p.descripcion}</td>
+                  <td className="td text-right">{fmtUSD(p.codificado)}</td>
+                  <td className="td text-right">{fmtUSD(p.devengado)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,103 @@
+import React from 'react';
+import { SectionTitle } from '../components/ui.jsx';
+
+// Firmas de responsabilidad exigidas por la normativa RAMP.
+// Estos datos se incorporan a los anexos exportados (Excel / PDF / impresión).
+const ROLES = [
+  {
+    rol: 'financiera',
+    titulo: 'Máxima Autoridad Financiera del GAD',
+    base: 'Certifica la integridad, consistencia y veracidad de la información — Art. 6 Acuerdo MEF-MEF-2026-0012-A',
+    campoEntidad: false,
+  },
+  {
+    rol: 'ejecutiva',
+    titulo: 'Máxima Autoridad Ejecutiva del GAD',
+    base: 'Certifica la integridad técnica y veracidad de la información — Art. 198.3 lit. d) COOTAD',
+    campoEntidad: false,
+  },
+];
+
+export default function Firmas({ presupuesto, results }) {
+  const { firmas, updateFirma } = presupuesto;
+
+  const Campo = ({ rol, titulo, base, campoEntidad }) => (
+    <div className="card p-4">
+      <div className="text-sm font-semibold text-ramp-900">{titulo}</div>
+      <p className="mt-0.5 text-xs text-slate-500">{base}</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="label">Nombres y apellidos</label>
+          <input
+            className="input"
+            value={firmas[rol]?.nombre || ''}
+            onChange={(e) => updateFirma(rol, 'nombre', e.target.value)}
+            placeholder="Ej. Eco. Juan Carlos Gómez"
+          />
+        </div>
+        <div>
+          <label className="label">Cargo</label>
+          <input
+            className="input"
+            value={firmas[rol]?.cargo || ''}
+            onChange={(e) => updateFirma(rol, 'cargo', e.target.value)}
+          />
+        </div>
+        {campoEntidad && (
+          <div className="sm:col-span-2">
+            <label className="label">Entidad receptora</label>
+            <input
+              className="input"
+              value={firmas[rol]?.entidad || ''}
+              onChange={(e) => updateFirma(rol, 'entidad', e.target.value)}
+              placeholder="Nombre de la entidad que recibe la transferencia"
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div>
+      <SectionTitle
+        titulo="Firmas de Responsabilidad"
+        articulo="Art. 198.3 lit. d) COOTAD · Art. 6 y 18 Acuerdo MEF-MEF-2026-0012-A"
+      />
+      <p className="mb-4 max-w-3xl text-sm text-slate-600">
+        La normativa exige que la información del anexo se respalde con la certificación de
+        las autoridades competentes. Estos datos se incorporan al pie de los anexos
+        exportados (Excel, PDF e impresión).
+      </p>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        {ROLES.map((r) => (
+          <Campo key={r.rol} {...r} />
+        ))}
+      </div>
+
+      {/* Firma adicional del Grupo 88 (entidad receptora) — Art. 18 */}
+      {results.tieneGrupo88 && (
+        <div className="mt-4">
+          <h3 className="mb-2 text-sm font-semibold text-slate-700">
+            Certificación adicional del Grupo 88 (Art. 18 Acuerdo MEF)
+          </h3>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Campo
+              rol="receptora88"
+              titulo="Máxima Autoridad Financiera de la Entidad Receptora"
+              base="Certifica el monto efectivamente devengado con cargo a los recursos transferidos (Art. 18)."
+              campoEntidad
+            />
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
+              El Art. 18 exige una sola certificación, suscrita por ambas máximas autoridades
+              financieras (GAD y entidad receptora). Si no incluye la totalidad de las
+              especificaciones requeridas no se considera válida y, en consecuencia, el
+              Grupo 88 no se computa. Confirme la certificación única en el Anexo E.
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

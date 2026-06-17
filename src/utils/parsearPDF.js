@@ -39,10 +39,68 @@ function cargarPdfjs() {
   return _pdfjsPromise;
 }
 
-// Línea típica: "73.02.04  EDICION, IMPRESION ...  12.345,67  ...  9.000,00"
-// Código al inicio, descripción, y de 1 a 5 importes al final.
-const RE_LINEA = /^(\d{1,2}(?:[.\-]\d{1,2}){1,4})\s+(.+?)\s+([\d.,]+(?:\s+[\d.,]+){0,4})\s*$/;
-const RE_NUMERO = /^[\d.,]+$/;
+// Token monetario (con separadores de miles/decimales, opcional signo o %).
+const esNumero = (t) => /\d/.test(t) && /^-?[\d.,]+%?$/.test(t);
+// ¿El token inicial parece un código (con separador o dígitos concatenados)?
+const esTokenCodigo = (t) =>
+  /^\d{1,2}([.,]\d{1,2}){1,4}$/.test(t) || /^\d{4,10}$/.test(t);
+
+// Extrae el código del inicio de una línea. Admite separación por punto, coma,
+// espacio o dígitos concatenados. Devuelve { codigo, resto } o null.
+function extraerCodigo(tokens) {
+  if (!tokens.length) return null;
+  if (esTokenCodigo(tokens[0])) {
+    return { codigo: normalizarCodigo(tokens[0]), resto: tokens.slice(1) };
+  }
+  // Código separado por espacios: tokens consecutivos de 1–2 dígitos.
+  if (/^\d{1,2}$/.test(tokens[0])) {
+    let i = 0;
+    let digits = '';
+    while (i < tokens.length && /^\d{1,2}$/.test(tokens[i]) && digits.length < 10) {
+      digits += tokens[i];
+      i++;
+    }
+    if (digits.length >= 4 && digits.length % 2 === 0 && i < tokens.length) {
+      return { codigo: normalizarCodigo(digits), resto: tokens.slice(i) };
+    }
+  }
+  return null;
+}
+
+const RE_CODIGO_OK = /^\d{2}(\.\d{2}){1,4}$/;
+
+// Quita la columna final de porcentaje de ejecución ("… 0 %" o "… 12%") que
+// incluyen algunos formatos resumen y que NO es un monto. Así el último valor
+// numérico vuelve a ser el "saldo por devengar".
+function quitarPorcentaje(toks) {
+  if (!toks.length) return toks;
+  const ult = toks[toks.length - 1];
+  if (ult === '%') return esNumero(toks[toks.length - 2]) ? toks.slice(0, -2) : toks.slice(0, -1);
+  if (/^-?[\d.,]+%$/.test(ult)) return toks.slice(0, -1);
+  return toks;
+}
+
+// Deriva las fases a partir de la secuencia de montos. Orden estándar de la
+// cédula: [inicial, reformas, codificado, …, saldo por devengar]. El devengado
+// se obtiene como codificado − (último monto = saldo por devengar), robusto ante
+// las distintas columnas intermedias de cada formato. El pagado se aproxima al
+// devengado al corte (la cédula PDF no siempre lo separa de forma fiable).
+function armarPDF(codigo, descripcion, nums) {
+  const inicial = nums[0] || 0;
+  const reformas = nums[1] || 0;
+  const codificado = nums[2] || 0;
+  const ultimo = nums[nums.length - 1] || 0;
+  const devengado = Math.max(0, codificado - ultimo);
+  return {
+    codigo,
+    descripcion: String(descripcion || '').trim(),
+    inicial,
+    reformas,
+    codificado,
+    devengado,
+    pagado: devengado,
+  };
+}
 
 /** Extrae el texto plano de cada página del PDF. */
 export async function extraerTextoPDF(file) {
@@ -79,53 +137,73 @@ function agruparLineas(items) {
     .filter(Boolean);
 }
 
-/** Analiza el texto extraído y devuelve partidas candidatas. */
+/**
+ * Analiza el texto extraído y devuelve partidas candidatas. Maneja dos
+ * estructuras reales de cédula:
+ *   · Una sola línea:    "510105 NOMBRE  inicial reformas codificado … saldo"
+ *   · Dos líneas (SIG-AME): "5.1.01.05 Nombre" y, debajo, la fila de montos.
+ */
 export function parsearTextoPDF(paginas) {
   const partidas = [];
+  let pend = null; // { codigo, nombre } a la espera de su fila de montos
   let ignoradas = 0;
-  paginas.flat().forEach((linea) => {
+
+  for (const linea of paginas.flat()) {
     if (/total/i.test(linea)) {
-      ignoradas++;
-      return;
+      pend = null;
+      continue;
     }
-    const m = linea.match(RE_LINEA);
-    if (!m) return;
-    const codigo = normalizarCodigo(m[1]);
-    const descripcion = m[2].trim();
-    const numeros = m[3].split(/\s+/).filter((t) => RE_NUMERO.test(t)).map(parseMonto);
-    if (!numeros.length) {
+    const tokens = linea.split(/\s+/).filter(Boolean);
+    if (!tokens.length) continue;
+
+    const ext = extraerCodigo(tokens);
+    const restoEsTexto = ext && ext.resto.length && /[A-Za-zÁ-Úá-úÑñ]/.test(ext.resto[0]);
+
+    if (ext && restoEsTexto) {
+      // Línea con código + nombre (+ montos al final, sin la columna de %).
+      const resto = quitarPorcentaje(ext.resto);
+      let i = resto.length;
+      while (i > 0 && esNumero(resto[i - 1])) i--;
+      const nombre = resto.slice(0, i).join(' ');
+      const nums = resto.slice(i).map(parseMonto);
+      if (nums.length >= 5) {
+        partidas.push(armarPDF(ext.codigo, nombre, nums));
+        pend = null;
+      } else {
+        pend = { codigo: ext.codigo, nombre };
+      }
+    } else if (tokens.length >= 5 && tokens.every(esNumero)) {
+      // Fila de sólo montos: corresponde al código pendiente.
+      if (pend) {
+        partidas.push(armarPDF(pend.codigo, pend.nombre, tokens.map(parseMonto)));
+        pend = null;
+      } else {
+        ignoradas++;
+      }
+    } else if (!tokens.some(esNumero)) {
+      // Texto puro: continuación del nombre del código pendiente (los
+      // encabezados/pies de página, sin pendiente, simplemente se ignoran).
+      if (pend) pend.nombre = `${pend.nombre} ${linea}`.trim();
+    } else {
       ignoradas++;
-      return;
     }
-    // Asignación posicional: [inicial, reformas, codificado, devengado, pagado].
-    // Si hay menos columnas, se rellena de forma conservadora.
-    const [inicial = 0, reformas = 0, codificado = 0, devengado = 0, pagado = 0] =
-      ajustarColumnas(numeros);
-    partidas.push({ codigo, descripcion, inicial, reformas, codificado, devengado, pagado });
-  });
+  }
+
+  // Regla de "solo hojas": descartar subtotales (código prefijo de otro).
+  const validas = partidas.filter((p) => RE_CODIGO_OK.test(p.codigo));
+  const dig = validas.map((p) => p.codigo.replace(/\D/g, ''));
+  const hojas = validas.filter(
+    (p, i) => !dig.some((o, j) => j !== i && o.length > dig[i].length && o.startsWith(dig[i]))
+  );
 
   const advertencias = [];
-  if (!partidas.length)
+  if (!hojas.length)
     advertencias.push(
       'No se reconocieron partidas. Revise el PDF o utilice el ingreso manual / Excel.'
     );
-  if (ignoradas)
-    advertencias.push(`${ignoradas} línea(s) descartada(s) (totales o sin importes).`);
-  return { partidas, advertencias };
-}
-
-// Heurística de asignación de columnas según cuántos importes haya en la línea.
-function ajustarColumnas(nums) {
-  switch (nums.length) {
-    case 1: // sólo codificado
-      return [0, 0, nums[0], 0, 0];
-    case 2: // codificado, devengado
-      return [0, 0, nums[0], nums[1], 0];
-    case 3: // codificado, devengado, pagado
-      return [0, 0, nums[0], nums[1], nums[2]];
-    case 4: // inicial, codificado, devengado, pagado
-      return [nums[0], 0, nums[1], nums[2], nums[3]];
-    default: // 5+: inicial, reformas, codificado, devengado, pagado
-      return nums.slice(0, 5);
-  }
+  const subtotales = validas.length - hojas.length;
+  if (subtotales > 0)
+    advertencias.push(`${subtotales} subtotal(es) omitido(s) para evitar doble conteo.`);
+  if (ignoradas) advertencias.push(`${ignoradas} línea(s) descartada(s).`);
+  return { partidas: hojas, advertencias };
 }

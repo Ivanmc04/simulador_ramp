@@ -43,21 +43,15 @@ export function normalizarCodigo(codigo) {
   let s = String(codigo || '').trim();
   if (!s) return '';
   // Descartar el sufijo de fuente/estructura programática (todo lo posterior a '&').
-  s = s.split('&')[0].trim();
+  s = s.split('&')[0];
 
-  // Forma con segmentos separados por PUNTO (no por coma): se respetan los
-  // segmentos y se rellena cada uno a 2 dígitos. Ej: '73.2.5' -> '73.02.05'.
-  if (s.includes('.') && !s.includes(',')) {
-    const partes = s.split('.').map((p) => p.replace(/\D/g, '')).filter(Boolean);
-    if (partes.length > 1 && partes.every((p) => p.length <= 2)) {
-      return partes.map((p) => p.padStart(2, '0')).join('.');
-    }
-  }
-
-  // Resto de casos (comas o dígitos concatenados): en el Clasificador cada
-  // segmento tiene 2 dígitos, así que se extraen los dígitos y se agrupan de a 2.
-  // Ej: '510105' -> '51.01.05'; '9701010101' -> '97.01.01.01.01';
-  //     '5,1,01,05' -> '510105' -> '51.01.05'.
+  // En el Clasificador Presupuestario, grupo, subgrupo, ítem y subítem tienen
+  // SIEMPRE 2 dígitos. Los separadores (punto, coma o espacio) son sólo
+  // visuales: se descartan TODOS y los dígitos se agrupan de a dos para obtener
+  // los 6 dígitos que conforman un ítem. Así, todas estas formas resultan
+  // equivalentes:
+  //   '5.1.01.05'  '5,1,01,05'  '5 1 01 05'  '510105'   ->  '51.01.05'
+  //   '53061201'   '5.3.06.12.01'                       ->  '53.06.12.01'
   const digits = s.replace(/\D/g, '');
   if (digits.length >= 4 && digits.length % 2 === 0) {
     return digits.match(/.{2}/g).join('.');

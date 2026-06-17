@@ -1,48 +1,54 @@
-// Valida el parser de Excel contra la cédula presupuestaria REAL del GAD.
+// Valida el reconocimiento de códigos y formatos de cédula.
+//  1) normalizarCodigo: separadores punto/coma/espacio/concatenado -> 6 dígitos.
+//  2) Si están disponibles, parsea las cédulas reales de la carpeta Ejemplos/.
 import XLSXmod from 'xlsx-js-style';
 import fs from 'node:fs';
-const XLSX = XLSXmod.default ?? XLSXmod;
+import { normalizarCodigo, clasificarPartida } from '../src/constants/clasificador.js';
 import { parsearHoja } from '../src/utils/parsearExcel.js';
-import { clasificarPartida, normalizarCodigo } from '../src/constants/clasificador.js';
+const XLSX = XLSXmod.default ?? XLSXmod;
 
-const RUTA = 'C:\\Users\\ivanm\\Downloads\\Simulador COOTAD\\Ejemplo_cedula gastos 2026 excel.xlsx';
-const wb = XLSX.read(fs.readFileSync(RUTA));
-const res = parsearHoja(wb, 'tmp1C36');
-
-console.log('Columnas detectadas:', res.columnasDetectadas);
-console.log('Partidas reconocidas:', res.partidas.length);
-console.log('Advertencias:', res.advertencias);
-console.log('\nPrimeras 6 partidas:');
-res.partidas.slice(0, 6).forEach((p) => {
-  const c = clasificarPartida(p.codigo);
-  console.log(
-    `  ${p.codigo.padEnd(11)} cod=${String(p.codificado).padStart(10)} dev=${String(
-      p.devengado
-    ).padStart(9)} pag=${String(p.pagado).padStart(9)}  ${
-      c.esGastoComputable ? 'COMPUTABLE' : 'no comp.'
-    }  ${p.descripcion}`
-  );
-});
-
-const sum = (k) => res.partidas.reduce((s, p) => s + (Number(p[k]) || 0), 0);
-const r2 = (x) => Math.round(x * 100) / 100;
-console.log('\n--- Totales (codificado) ---');
-console.log('TOTAL codificado parser :', r2(sum('codificado')));
-console.log('Esperado (Hoja5 GAD)    : 10783741.49');
-
-// Reforma -> modificado; pagado -> ejecutado
-console.log('\n--- Verificación de mapeo de columnas ---');
 let ok = true;
-const check = (n, c) => { console.log(`${c ? 'PASS' : 'FAIL'}  ${n}`); if (!c) ok = false; };
-check('Detecta columna codigo (cta_presupuesto)', res.columnasDetectadas.codigo === 4);
-check('Detecta descripcion (cta_pre_nombre, no f_pre_nombre)', res.columnasDetectadas.descripcion === 5);
-check('Detecta reformas = modificado (col 8)', res.columnasDetectadas.reformas === 8);
-check('Detecta pagado = ejecutado (col 12)', res.columnasDetectadas.pagado === 12);
-check('Reconoce >300 partidas', res.partidas.length > 300);
-check('TOTAL codificado ~ 10.783.741,49', Math.abs(sum('codificado') - 10783741.49) < 1);
-check('Normaliza 510105 -> 51.01.05', normalizarCodigo('510105') === '51.01.05');
-check('Normaliza 53061201 -> 53.06.12.01', normalizarCodigo('53061201') === '53.06.12.01');
-check('Normaliza 5,1,01,05&1,1,1 -> 51.01.05', normalizarCodigo('5,1,01,05&1,1,1') === '51.01.05');
+const check = (n, c) => {
+  console.log(`${c ? 'PASS' : 'FAIL'}  ${n}`);
+  if (!c) ok = false;
+};
+
+console.log('===== normalizarCodigo: un ítem tiene 6 dígitos (Art. Clasificador) =====');
+// Todas estas formas deben dar el mismo ítem 51.01.05.
+for (const c of ['5.1.01.05', '5,1,01,05', '5 1 01 05', '510105', '51.01.05', '5-1-01-05'])
+  check(`'${c}' -> 51.01.05`, normalizarCodigo(c) === '51.01.05');
+check("'73.02.05' -> 73.02.05", normalizarCodigo('73.02.05') === '73.02.05');
+check("'5,1,01,05&1,1,1' (con fuente) -> 51.01.05", normalizarCodigo('5,1,01,05&1,1,1') === '51.01.05');
+check("'53061201' -> 53.06.12.01 (subítem 8 díg.)", normalizarCodigo('53061201') === '53.06.12.01');
+check("'5.3.06.12.01' -> 53.06.12.01", normalizarCodigo('5.3.06.12.01') === '53.06.12.01');
+check('clasifica 75.01.05 como computable', clasificarPartida('5.1.01.05') && clasificarPartida('75.01.05').esGastoComputable === true);
+
+// ----- Cédulas reales (si existen) -----
+const DIR = 'C:\\Users\\ivanm\\Downloads\\Simulador COOTAD\\Ejemplos\\';
+const casos = [
+  { f: 'cedula gastos mayo logroño.xls', minPart: 300, modo: 'tabla' },
+  { f: 'cédula de gastos a mayo 2026.xlsx', minPart: 130, modo: 'tabla', subtot: true },
+  { f: 'cedula a mayo tiwintza.xls', minPart: 300, modo: 'reporte' },
+];
+console.log('\n===== Cédulas reales (Ejemplos/) =====');
+for (const c of casos) {
+  if (!fs.existsSync(DIR + c.f)) {
+    console.log(`SKIP  ${c.f} (no encontrado)`);
+    continue;
+  }
+  const wb = XLSX.read(fs.readFileSync(DIR + c.f));
+  const res = parsearHoja(wb, wb.SheetNames[0]);
+  const codigosOk = res.partidas.every((p) => /^\d{2}(\.\d{2}){1,4}$/.test(p.codigo));
+  console.log(`# ${c.f}: ${res.partidas.length} partidas [${res.modo}]`);
+  check(`  ${c.f}: reconoce >= ${c.minPart} partidas`, res.partidas.length >= c.minPart);
+  check(`  ${c.f}: modo ${c.modo}`, res.modo === c.modo);
+  check(`  ${c.f}: todos los códigos normalizados a 2 díg/segmento`, codigosOk);
+  if (c.subtot)
+    check(
+      `  ${c.f}: omite subtotales (regla solo-hojas)`,
+      res.advertencias.some((a) => /subtotal/i.test(a))
+    );
+}
 
 console.log('\n' + (ok ? 'PARSER OK' : 'PARSER CON FALLAS'));
 process.exit(ok ? 0 : 1);

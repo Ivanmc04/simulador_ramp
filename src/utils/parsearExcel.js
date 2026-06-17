@@ -1,51 +1,58 @@
 // =============================================================================
-//  Lectura y mapeo de la cédula presupuestaria (Excel e-SIGEF / e-SIGAD)
+//  Lectura y mapeo de la cédula presupuestaria (Excel e-SIGEF / e-SIGAD / SIG-AME)
 // -----------------------------------------------------------------------------
-//  Usa SheetJS (xlsx). Mapea automáticamente las columnas a partir de sus
-//  encabezados y limpia los valores monetarios. Todo ocurre en el navegador.
+//  Usa SheetJS (xlsx-js-style). Reconoce distintos formatos reales de GAD:
+//   · Tabla plana con encabezados (cta_presupuesto / Código / Partida…).
+//   · Códigos con punto, coma, espacio o concatenados → normalizarCodigo.
+//   · Filas de subtotal (grupo/subgrupo) → se descartan (regla de "solo hojas").
+//   · Reportes donde el código y los montos van en filas distintas (modo reporte).
+//  Todo ocurre en el navegador.
 // =============================================================================
 import XLSXmod from 'xlsx-js-style';
 import { parseMonto } from './formato.js';
+import { normalizarCodigo } from '../constants/clasificador.js';
 
 // xlsx-js-style es CommonJS: tomar el módulo por defecto (interop Node/Vite).
 const XLSX = XLSXmod.default ?? XLSXmod;
-import { normalizarCodigo } from '../constants/clasificador.js';
 
 // Encabezados esperados (en minúsculas y sin tildes) por campo de destino.
 // Orden = prioridad: el primer alias que aparezca gana. Incluye los nombres
-// reales de las cédulas e-SIGEF/e-SIGAD (cta_presupuesto, modificado, ejecutado…).
+// reales de varias cédulas (cta_presupuesto, Código, modificado, ejecutado,
+// Devengado Acumulado, Pago Acumulado…).
 const COLUMNAS_ESPERADAS = {
-  // 'cta_presupuesto' (510105) es el código más limpio; se prioriza sobre
-  // 'cta_codigo' (5,1,01,05&1,1,1) y sobre los genéricos.
+  // El código se prioriza por columnas explícitas; 'partida' va al final porque
+  // en algunos formatos 'Partida' es la DESCRIPCIÓN, no el código.
   codigo: [
     'cta_presupuesto',
     'cta presupuesto',
     'codigo presupuestario',
     'partida presupuestaria',
+    'codigo',
     'cta_codigo',
     'cta codigo',
-    'partida',
-    'codigo',
     'item',
     'cuenta',
+    'partida',
   ],
   descripcion: [
     'cta_pre_nombre',
     'cta pre nombre',
-    'nombre cuenta',
+    'denominacion',
+    'partida',
     'descripcion',
     'detalle del gasto',
     'detalle',
     'nombre',
     'concepto',
   ],
-  inicial: ['p. inicial', 'presupuesto inicial', 'asignacion inicial', 'inicial', 'pi'],
-  // En la cédula real, las reformas se registran como 'modificado'.
+  inicial: ['asignacion inicial', 'presupuesto inicial', 'p. inicial', 'inicial', 'pi'],
+  // Las reformas pueden venir como 'modificado'.
   reformas: ['reformas', 'reforma', 'modificado', 'modificaciones', 'modificacion'],
-  codificado: ['codificado', 'p. codificado', 'presupuesto codificado', 'vigente', 'pc'],
+  codificado: ['codificado', 'presupuesto codificado', 'p. codificado', 'vigente', 'pc'],
+  // Se prioriza el DEVENGADO ACUMULADO al corte sobre el del período.
   devengado: ['devengado acumulado', 'devengado', 'dev.', 'dev'],
-  // En la cédula real, 'ejecutado' corresponde al pagado (devengado pagado).
-  pagado: ['pagado acumulado', 'pagado', 'ejecutado', 'pago', 'pag.'],
+  // 'ejecutado' y 'pago acumulado' equivalen al pagado acumulado.
+  pagado: ['pago acumulado', 'pagado acumulado', 'pagado', 'ejecutado', 'pago', 'pag.'],
 };
 
 // Quita tildes/diacríticos (rango combinante U+0300–U+036F) construyendo el
@@ -65,11 +72,8 @@ export async function leerWorkbook(file) {
   return { wb, hojas: wb.SheetNames };
 }
 
-// Empareja cada encabezado de la hoja con un campo de destino.
-// Estrategia field-major con prioridad de alias: primero intenta coincidencia
-// exacta (respetando el orden de los alias) y luego por inclusión. Cada columna
-// se asigna a un solo campo, evitando que columnas similares (p. ej.
-// 'f_pre_nombre') roben el destino de la correcta ('cta_pre_nombre').
+// Empareja cada encabezado de la hoja con un campo de destino (field-major con
+// prioridad de alias: primero coincidencia exacta, luego por inclusión).
 function mapearColumnas(encabezados) {
   const limpios = encabezados.map(sinTildes);
   const mapa = {};
@@ -82,8 +86,8 @@ function mapearColumnas(encabezados) {
     return -1;
   };
   for (const [campo, alias] of Object.entries(COLUMNAS_ESPERADAS)) {
-    let idx = buscar(alias, (h, a) => h === a); // 1) coincidencia exacta
-    if (idx === -1) idx = buscar(alias, (h, a) => h.includes(a)); // 2) inclusión
+    let idx = buscar(alias, (h, a) => h === a);
+    if (idx === -1) idx = buscar(alias, (h, a) => h.includes(a));
     if (idx !== -1) {
       mapa[campo] = idx;
       usados.add(idx);
@@ -92,34 +96,62 @@ function mapearColumnas(encabezados) {
   return mapa;
 }
 
-// Detecta la fila de encabezado: la primera con al menos 'codigo' y un monto.
+// Detecta la fila de encabezado: la primera con 'codigo' y al menos un monto.
 function detectarFilaEncabezado(filas) {
-  for (let i = 0; i < Math.min(filas.length, 15); i++) {
+  for (let i = 0; i < Math.min(filas.length, 20); i++) {
     const mapa = mapearColumnas(filas[i] || []);
-    if (mapa.codigo != null && (mapa.codificado != null || mapa.devengado != null || mapa.inicial != null)) {
+    if (
+      mapa.codigo != null &&
+      (mapa.codificado != null || mapa.devengado != null || mapa.inicial != null)
+    ) {
       return { fila: i, mapa };
     }
   }
   return { fila: 0, mapa: mapearColumnas(filas[0] || []) };
 }
 
-// Código presupuestario normalizado: segmentos de 2 dígitos, de grupo (1
-// segmento) hasta subítem profundo (hasta 5 segmentos, p. ej. 97.01.01.01.01).
+// Código presupuestario normalizado: segmentos de 2 dígitos, de grupo (2
+// segmentos = 4 dígitos) hasta subítem profundo (hasta 5 segmentos).
 const RE_CODIGO = /^\d{2}(\.\d{2}){1,4}$/;
+// Celda con un código separado por punto/coma/espacio (3 o más segmentos).
+const RE_COD_CELDA = /^\d{1,2}([.,\s]\d{1,2}){2,4}$/;
+// Celda que es un monto (sólo dígitos y separadores; no es un código).
+const esNumCelda = (s) => /^-?\d[\d.,\s]*$/.test(s) && !RE_COD_CELDA.test(s);
 
-/**
- * Convierte una hoja del workbook en un arreglo de partidas.
- * Ignora filas de totales (código vacío o que contenga "TOTAL").
- */
-export function parsearHoja(wb, nombreHoja) {
-  const sheet = wb.Sheets[nombreHoja];
-  const filas = XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false });
-  if (!filas.length) return { partidas: [], advertencias: ['La hoja está vacía.'] };
+// Arma una partida a partir de un código y una secuencia de montos.
+// Orden estándar de la cédula: [inicial, reformas, codificado, …, saldoXDevengar].
+// El devengado se deriva como codificado − (saldo por devengar = último monto),
+// robusto frente a las distintas columnas intermedias de cada formato.
+function armarPartida(codigoRaw, descripcion, nums) {
+  const inicial = nums[0] || 0;
+  const reformas = nums[1] || 0;
+  const codificado = nums[2] || 0;
+  const ultimo = nums[nums.length - 1] || 0;
+  const devengado = Math.max(0, codificado - ultimo);
+  return {
+    codigo: normalizarCodigo(codigoRaw),
+    descripcion: String(descripcion || '').trim(),
+    inicial,
+    reformas,
+    codificado,
+    devengado,
+    pagado: devengado,
+  };
+}
 
+// Regla de "solo hojas": descarta filas de subtotal (grupo/subgrupo), es decir,
+// todo código cuyo string de dígitos sea prefijo de otro código más largo.
+function soloHojas(partidas) {
+  const dig = partidas.map((p) => p.codigo.replace(/\D/g, ''));
+  return partidas.filter(
+    (p, i) => !dig.some((o, j) => j !== i && o.length > dig[i].length && o.startsWith(dig[i]))
+  );
+}
+
+// ---- Modo TABLA (cédula con encabezados) -----------------------------------
+function parsearTabla(filas) {
   const { fila, mapa } = detectarFilaEncabezado(filas);
-  const advertencias = [];
-  if (mapa.codigo == null)
-    advertencias.push('No se detectó la columna de código. Verifique los encabezados.');
+  if (mapa.codigo == null) return { partidas: [], mapa, ignoradas: 0 };
 
   const get = (row, campo, texto = false) => {
     const idx = mapa[campo];
@@ -135,7 +167,6 @@ export function parsearHoja(wb, nombreHoja) {
     if (!row || !row.length) continue;
     const codigoRaw = get(row, 'codigo', true);
     const descripcion = get(row, 'descripcion', true);
-    // Ignorar totales y filas sin código válido.
     if (!codigoRaw || /total/i.test(codigoRaw) || /total/i.test(descripcion)) {
       ignoradas++;
       continue;
@@ -155,10 +186,73 @@ export function parsearHoja(wb, nombreHoja) {
       pagado: get(row, 'pagado'),
     });
   }
+  return { partidas, mapa, ignoradas };
+}
+
+// ---- Modo REPORTE (código y montos en filas distintas, p. ej. SIG-AME) -----
+function parsearReporte(filas) {
+  const partidas = [];
+  let pend = null;
+  for (const fila of filas) {
+    const cells = (fila || []).map((c) => (c == null ? '' : String(c).trim())).filter((c) => c !== '');
+    if (!cells.length) continue;
+    if (cells.some((c) => /total/i.test(c))) {
+      pend = null;
+      continue;
+    }
+    const codeCell = cells.find((c) => RE_COD_CELDA.test(c));
+    const nums = cells.filter(esNumCelda).map(parseMonto);
+    if (codeCell) {
+      const nombre = cells.find((c) => /[A-Za-zÁ-Úá-úÑñ]/.test(c)) || '';
+      if (nums.length >= 5) {
+        partidas.push(armarPartida(codeCell, nombre, nums));
+        pend = null;
+      } else {
+        pend = { codigo: codeCell, nombre };
+      }
+    } else if (pend && nums.length >= 5) {
+      partidas.push(armarPartida(pend.codigo, pend.nombre, nums));
+      pend = null;
+    }
+  }
+  return partidas.filter((p) => RE_CODIGO.test(p.codigo));
+}
+
+/**
+ * Convierte una hoja del workbook en un arreglo de partidas.
+ * Intenta primero el modo tabla y, si no reconoce nada, el modo reporte.
+ */
+export function parsearHoja(wb, nombreHoja) {
+  const sheet = wb.Sheets[nombreHoja];
+  const filas = XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false });
+  if (!filas.length) return { partidas: [], advertencias: ['La hoja está vacía.'] };
+
+  const advertencias = [];
+  let { partidas, mapa, ignoradas } = parsearTabla(filas);
+  let modo = 'tabla';
+
+  // Si el formato de tabla no reconoció partidas, intentar el modo reporte.
+  if (partidas.length === 0) {
+    const reporte = parsearReporte(filas);
+    if (reporte.length > 0) {
+      partidas = reporte;
+      modo = 'reporte';
+    }
+  }
+
+  const antes = partidas.length;
+  partidas = soloHojas(partidas);
+  const subtotales = antes - partidas.length;
 
   if (!partidas.length)
-    advertencias.push('No se reconocieron partidas con código presupuestario válido.');
+    advertencias.push(
+      'No se reconocieron partidas con código presupuestario válido. Verifique el archivo o use el ingreso manual.'
+    );
+  if (modo === 'reporte')
+    advertencias.push('Formato tipo reporte detectado (código y montos en filas separadas).');
+  if (subtotales > 0)
+    advertencias.push(`${subtotales} fila(s) de subtotal (grupo/subgrupo) omitida(s) para evitar doble conteo.`);
   if (ignoradas) advertencias.push(`${ignoradas} fila(s) ignorada(s) (totales o sin código válido).`);
 
-  return { partidas, advertencias, columnasDetectadas: mapa };
+  return { partidas, advertencias, columnasDetectadas: mapa, modo };
 }

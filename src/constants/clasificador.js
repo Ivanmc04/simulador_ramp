@@ -45,11 +45,21 @@ export function normalizarCodigo(codigo) {
   // Descartar el sufijo de fuente/estructura programática (todo lo posterior a '&').
   s = s.split('&')[0];
 
-  // En el Clasificador, grupo, subgrupo e ítem tienen 2 dígitos cada uno (los 6
-  // dígitos del ítem). Los separadores (punto, coma o espacio) son sólo
-  // visuales: se descartan TODOS y los dígitos se agrupan. El subítem final
-  // (proyecto/actividad) puede tener longitud variable (2, 3 o más dígitos) y se
-  // conserva como un solo segmento. Así, todas estas formas son equivalentes:
+  // Caso COMPUESTO (estructura programática + ítem), p. ej.
+  //   '02.01.11.111.510105.000.A13.99.99.99.99.001'  ->  '51.01.05'
+  // Cuando el primer segmento NO empieza en naturaleza de egreso (5–9), es un
+  // código estructural (programa/subprograma/proyecto/actividad). El ítem
+  // presupuestario es el segmento de 6 dígitos que empieza en 5–9.
+  const partes = s.split(/[.,\s-]+/).filter(Boolean);
+  if (partes.length > 1 && !/^[5-9]/.test(partes[0])) {
+    const item = partes.find((p) => /^[5-9]\d{5}$/.test(p));
+    if (item) return item.match(/.{2}/g).join('.');
+  }
+
+  // Caso NORMAL: grupo, subgrupo e ítem tienen 2 dígitos cada uno (los 6 dígitos
+  // del ítem). Los separadores (punto, coma o espacio) son sólo visuales: se
+  // descartan TODOS y los dígitos se agrupan. El subítem final (proyecto) puede
+  // tener longitud variable y se conserva como un solo segmento. Así:
   //   '5.1.01.05'  '5,1,01,05'  '5 1 01 05'  '510105'   ->  '51.01.05'
   //   '53061201'   '5.3.06.12.01'                       ->  '53.06.12.01'
   //   '7.1.05.10.069'                                   ->  '71.05.10.069'

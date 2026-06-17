@@ -9,7 +9,7 @@
 //  heurístico: siempre se muestra una previsualización antes de importar.
 // =============================================================================
 import { parseMonto } from './formato.js';
-import { normalizarCodigo } from '../constants/clasificador.js';
+import { normalizarCodigo, esCodigoEgreso } from '../constants/clasificador.js';
 
 // Carga diferida de PDF.js desde el propio origen. Resuelve las rutas con
 // document.baseURI para que funcione tanto en la raíz como en un subdirectorio.
@@ -41,33 +41,35 @@ function cargarPdfjs() {
 
 // Token monetario (con separadores de miles/decimales, opcional signo o %).
 const esNumero = (t) => /\d/.test(t) && /^-?[\d.,]+%?$/.test(t);
-// ¿El token inicial parece un código (con separador o dígitos concatenados)?
+// ¿El token inicial parece un código? (separadores, con subítem de hasta 3
+// dígitos, o dígitos concatenados de 4 a 11).
 const esTokenCodigo = (t) =>
-  /^\d{1,2}([.,]\d{1,2}){1,4}$/.test(t) || /^\d{4,10}$/.test(t);
+  /^\d{1,2}([.,]\d{1,3}){1,4}$/.test(t) || /^\d{4,11}$/.test(t);
 
-// Extrae el código del inicio de una línea. Admite separación por punto, coma,
-// espacio o dígitos concatenados. Devuelve { codigo, resto } o null.
+// Extrae el código de EGRESO del inicio de una línea. Admite separación por
+// punto, coma, espacio o dígitos concatenados. Rechaza los códigos de
+// función/programa (naturaleza 1–4). Devuelve { codigo, resto } o null.
 function extraerCodigo(tokens) {
   if (!tokens.length) return null;
   if (esTokenCodigo(tokens[0])) {
-    return { codigo: normalizarCodigo(tokens[0]), resto: tokens.slice(1) };
+    const codigo = normalizarCodigo(tokens[0]);
+    return esCodigoEgreso(codigo) ? { codigo, resto: tokens.slice(1) } : null;
   }
   // Código separado por espacios: tokens consecutivos de 1–2 dígitos.
   if (/^\d{1,2}$/.test(tokens[0])) {
     let i = 0;
     let digits = '';
-    while (i < tokens.length && /^\d{1,2}$/.test(tokens[i]) && digits.length < 10) {
+    while (i < tokens.length && /^\d{1,2}$/.test(tokens[i]) && digits.length < 11) {
       digits += tokens[i];
       i++;
     }
-    if (digits.length >= 4 && digits.length % 2 === 0 && i < tokens.length) {
-      return { codigo: normalizarCodigo(digits), resto: tokens.slice(i) };
+    if (digits.length >= 4 && i < tokens.length) {
+      const codigo = normalizarCodigo(digits);
+      if (esCodigoEgreso(codigo)) return { codigo, resto: tokens.slice(i) };
     }
   }
   return null;
 }
-
-const RE_CODIGO_OK = /^\d{2}(\.\d{2}){1,4}$/;
 
 // Quita la columna final de porcentaje de ejecución ("… 0 %" o "… 12%") que
 // incluyen algunos formatos resumen y que NO es un monto. Así el último valor
@@ -190,7 +192,7 @@ export function parsearTextoPDF(paginas) {
   }
 
   // Regla de "solo hojas": descartar subtotales (código prefijo de otro).
-  const validas = partidas.filter((p) => RE_CODIGO_OK.test(p.codigo));
+  const validas = partidas.filter((p) => esCodigoEgreso(p.codigo));
   const dig = validas.map((p) => p.codigo.replace(/\D/g, ''));
   const hojas = validas.filter(
     (p, i) => !dig.some((o, j) => j !== i && o.length > dig[i].length && o.startsWith(dig[i]))

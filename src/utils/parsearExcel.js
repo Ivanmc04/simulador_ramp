@@ -10,7 +10,7 @@
 // =============================================================================
 import XLSXmod from 'xlsx-js-style';
 import { parseMonto } from './formato.js';
-import { normalizarCodigo } from '../constants/clasificador.js';
+import { normalizarCodigo, esCodigoEgreso } from '../constants/clasificador.js';
 
 // xlsx-js-style es CommonJS: tomar el módulo por defecto (interop Node/Vite).
 const XLSX = XLSXmod.default ?? XLSXmod;
@@ -110,11 +110,11 @@ function detectarFilaEncabezado(filas) {
   return { fila: 0, mapa: mapearColumnas(filas[0] || []) };
 }
 
-// Código presupuestario normalizado: segmentos de 2 dígitos, de grupo (2
-// segmentos = 4 dígitos) hasta subítem profundo (hasta 5 segmentos).
-const RE_CODIGO = /^\d{2}(\.\d{2}){1,4}$/;
-// Celda con un código separado por punto/coma/espacio (3 o más segmentos).
-const RE_COD_CELDA = /^\d{1,2}([.,\s]\d{1,2}){2,4}$/;
+// Celda con un código separado por punto/coma/espacio (3+ segmentos; el último
+// puede tener hasta 3 dígitos para los subítems de proyecto, p. ej. .069).
+const RE_COD_CELDA = /^\d{1,2}([.,\s]\d{1,3}){2,4}$/;
+// ¿La celda es un código de partida de egreso (formato + naturaleza 5–9)?
+const esCodCelda = (s) => RE_COD_CELDA.test(s) && esCodigoEgreso(s);
 // Celda que es un monto (sólo dígitos y separadores; no es un código).
 const esNumCelda = (s) => /^-?\d[\d.,\s]*$/.test(s) && !RE_COD_CELDA.test(s);
 
@@ -172,7 +172,7 @@ function parsearTabla(filas) {
       continue;
     }
     const codigo = normalizarCodigo(codigoRaw);
-    if (!RE_CODIGO.test(codigo)) {
+    if (!esCodigoEgreso(codigo)) {
       ignoradas++;
       continue;
     }
@@ -200,7 +200,7 @@ function parsearReporte(filas) {
       pend = null;
       continue;
     }
-    const codeCell = cells.find((c) => RE_COD_CELDA.test(c));
+    const codeCell = cells.find(esCodCelda);
     const nums = cells.filter(esNumCelda).map(parseMonto);
     if (codeCell) {
       const nombre = cells.find((c) => /[A-Za-zÁ-Úá-úÑñ]/.test(c)) || '';
@@ -215,7 +215,7 @@ function parsearReporte(filas) {
       pend = null;
     }
   }
-  return partidas.filter((p) => RE_CODIGO.test(p.codigo));
+  return partidas.filter((p) => esCodigoEgreso(p.codigo));
 }
 
 /**

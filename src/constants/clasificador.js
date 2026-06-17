@@ -45,18 +45,31 @@ export function normalizarCodigo(codigo) {
   // Descartar el sufijo de fuente/estructura programática (todo lo posterior a '&').
   s = s.split('&')[0];
 
-  // En el Clasificador Presupuestario, grupo, subgrupo, ítem y subítem tienen
-  // SIEMPRE 2 dígitos. Los separadores (punto, coma o espacio) son sólo
-  // visuales: se descartan TODOS y los dígitos se agrupan de a dos para obtener
-  // los 6 dígitos que conforman un ítem. Así, todas estas formas resultan
-  // equivalentes:
+  // En el Clasificador, grupo, subgrupo e ítem tienen 2 dígitos cada uno (los 6
+  // dígitos del ítem). Los separadores (punto, coma o espacio) son sólo
+  // visuales: se descartan TODOS y los dígitos se agrupan. El subítem final
+  // (proyecto/actividad) puede tener longitud variable (2, 3 o más dígitos) y se
+  // conserva como un solo segmento. Así, todas estas formas son equivalentes:
   //   '5.1.01.05'  '5,1,01,05'  '5 1 01 05'  '510105'   ->  '51.01.05'
   //   '53061201'   '5.3.06.12.01'                       ->  '53.06.12.01'
-  const digits = s.replace(/\D/g, '');
-  if (digits.length >= 4 && digits.length % 2 === 0) {
-    return digits.match(/.{2}/g).join('.');
-  }
-  return digits; // longitud no estándar: se filtrará aguas arriba
+  //   '7.1.05.10.069'                                   ->  '71.05.10.069'
+  const d = s.replace(/\D/g, '');
+  if (d.length < 4) return d; // longitud no estándar: se filtra aguas arriba
+  const segs = [];
+  for (let i = 0; i < 6 && i < d.length; i += 2) segs.push(d.slice(i, i + 2));
+  if (d.length > 6) segs.push(d.slice(6)); // subítem (longitud variable)
+  return segs.join('.');
+}
+
+/**
+ * Indica si un código corresponde a una partida de EGRESO (naturaleza 5–9):
+ * 5 corriente, 7 inversión, 8 capital, 9 aplicación del financiamiento. Excluye
+ * los códigos de FUNCIÓN/programa (naturaleza 1–4, p. ej. '2.2.14.41') y los de
+ * ingreso, que no son partidas computables. Requiere al menos 4 dígitos.
+ */
+export function esCodigoEgreso(codigo) {
+  const d = String(codigo || '').replace(/\D/g, '');
+  return d.length >= 4 && d[0] >= '5' && d[0] <= '9';
 }
 
 /** Indica si un código (normalizado) consta en el Clasificador oficial del MEF. */

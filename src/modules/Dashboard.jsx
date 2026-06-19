@@ -10,9 +10,44 @@ import {
   ReferenceLine,
   LabelList,
 } from 'recharts';
-import { SectionTitle, Kpi, Semaforo, Alerta, VacioHint } from '../components/ui.jsx';
+import { SectionTitle, Stat, Semaforo, Alerta, VacioHint } from '../components/ui.jsx';
 import MarcoNormativo from '../components/MarcoNormativo.jsx';
-import { fmtUSD, fmtPct } from '../utils/formato.js';
+import { fmtUSD, fmtNum, fmtPct } from '../utils/formato.js';
+
+// Íconos en línea (sin dependencias) para las tarjetas estadísticas.
+const Ico = {
+  lista: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" strokeLinecap="round" />
+    </svg>
+  ),
+  billete: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" />
+    </svg>
+  ),
+  recibo: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M5 3v18l2-1 2 1 2-1 2 1 2-1 2 1V3l-2 1-2-1-2 1-2-1-2 1z" strokeLinejoin="round" />
+      <path d="M9 8h6M9 12h6" strokeLinecap="round" />
+    </svg>
+  ),
+  obra: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-6h6v6" strokeLinejoin="round" />
+    </svg>
+  ),
+  balanza: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M12 3v18M7 21h10M5 7l-3 6h6zM19 7l-3 6h6zM5 7h14" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+  check: (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <circle cx="12" cy="12" r="9" /><path d="M8.5 12.5l2.5 2.5 4.5-5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
+};
 import {
   exportarPaqueteCompleto,
   exportarHTMLImprimible,
@@ -109,13 +144,22 @@ export default function Dashboard({ results, config, presupuesto }) {
         </div>
       </SectionTitle>
 
-      {/* Tarjetas métricas */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Kpi titulo="Total egresos institucionales" valor={A.totalEgresos.devengado} sub="Art. 198.1 (devengado)" />
-        <Kpi titulo="Exclusiones legales" valor={A.totalExclusiones.devengado} sub="Grupos 56,87,96–99" />
-        <Kpi titulo="Egresos no financieros [A]" valor={A.computable.devengado} sub="Denominador" />
-        <Kpi titulo="Gasto computable [B]" valor={B.total.devengado} sub="Numerador validado" />
-      </div>
+      {/* Resumen estadístico (presupuesto codificado) */}
+      {(() => {
+        const R = results.resumen;
+        const total = R.presupuestoTotal.codificado || 0;
+        const pct = (x) => (total > 0 ? `${((x / total) * 100).toFixed(1)}% del total` : '—');
+        return (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+            <Stat label="Partidas" value={fmtNum(R.numPartidas).replace(/\.00$/, '')} moneda={false} sub="ítems del presupuesto" accent="bg-comaga-azul" icon={Ico.lista} />
+            <Stat label="Presupuesto total" value={total} sub="codificado" accent="bg-ramp-700" icon={Ico.billete} />
+            <Stat label="Gasto corriente" value={R.corriente.codificado} sub={pct(R.corriente.codificado)} accent="bg-comaga-naranja" icon={Ico.recibo} />
+            <Stat label="Gasto de inversión" value={R.inversion.codificado} sub={pct(R.inversion.codificado)} accent="bg-comaga-verde" icon={Ico.obra} />
+            <Stat label="Egresos no financieros [A]" value={A.computable.codificado} sub="base de cálculo" accent="bg-ramp-600" icon={Ico.balanza} />
+            <Stat label="Gasto computable [B]" value={B.total.codificado} sub="inversión RAMP" accent="bg-emerald-500" icon={Ico.check} />
+          </div>
+        );
+      })()}
 
       {/* Indicador principal */}
       <div className="card p-5">

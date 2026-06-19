@@ -60,11 +60,6 @@ export default function App() {
       <Landing
         config={config}
         setConfig={setConfig}
-        onEjemplo={() => {
-          presupuesto.cargarEjemplo();
-          setIniciado(true);
-          setActivo('dashboard');
-        }}
         onComenzar={() => {
           setIniciado(true);
           setActivo('carga');
@@ -150,14 +145,12 @@ export default function App() {
               </div>
             );
           })()}
-          <div className="mt-2 flex gap-2">
-            <button className="btn-ghost flex-1 text-xs" onClick={presupuesto.cargarEjemplo}>
-              Cargar ejemplo
-            </button>
-            <button className="btn-ghost flex-1 text-xs" onClick={presupuesto.limpiarTodo}>
-              Limpiar
-            </button>
-          </div>
+          <button
+            className="btn-ghost mt-2 w-full text-xs"
+            onClick={presupuesto.limpiarTodo}
+          >
+            Limpiar datos
+          </button>
         </div>
       </aside>
 
@@ -227,7 +220,7 @@ function derivarEstados(r, config, firmas = {}) {
 }
 
 // --- Pantalla de bienvenida (Módulo 0) --------------------------------------
-function Landing({ config, setConfig, onEjemplo, onComenzar }) {
+function Landing({ config, setConfig, onComenzar }) {
   const set = (campo) => (e) =>
     setConfig((c) => ({
       ...c,
@@ -318,11 +311,8 @@ function Landing({ config, setConfig, onEjemplo, onComenzar }) {
           </div>
         </div>
 
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <button className="btn-secondary flex-1" onClick={onEjemplo}>
-            Cargar datos de ejemplo
-          </button>
-          <button className="btn-primary flex-1" onClick={onComenzar}>
+        <div className="mt-6">
+          <button className="btn-primary w-full" onClick={onComenzar}>
             Comenzar →
           </button>
         </div>

@@ -1,12 +1,4 @@
 import { useState, useCallback } from 'react';
-import {
-  PARTIDAS_EJEMPLO,
-  SIGAD_EJEMPLO,
-  ANEXO_E_EJEMPLO,
-  CERT88_EJEMPLO,
-  FIRMAS_EJEMPLO,
-  CONFIG_EJEMPLO,
-} from '../data/ejemplo.js';
 import { parseMonto } from '../utils/formato.js';
 
 // Estado global del simulador. Todo vive en memoria (useState); no se utiliza
@@ -173,15 +165,6 @@ export function usePresupuesto() {
   }, []);
 
   // --- Acciones globales ----------------------------------------------------
-  const cargarEjemplo = useCallback(() => {
-    setConfig(CONFIG_EJEMPLO);
-    setPartidas(withId(PARTIDAS_EJEMPLO));
-    setSigadProyectos(withId(SIGAD_EJEMPLO));
-    setTransferencias88(withId(ANEXO_E_EJEMPLO));
-    setCert88(CERT88_EJEMPLO);
-    setFirmas(FIRMAS_EJEMPLO);
-  }, []);
-
   const limpiarTodo = useCallback(() => {
     setPartidas([]);
     setSigadProyectos([]);
@@ -212,7 +195,6 @@ export function usePresupuesto() {
     setCert88,
     firmas,
     updateFirma,
-    cargarEjemplo,
     limpiarTodo,
   };
 }

@@ -82,11 +82,29 @@ export function useRamp({
     const exclusionesPorGrupo = {};
     [...GRUPOS_EXCLUIDOS_198_1].forEach((g) => (exclusionesPorGrupo[g] = cero()));
 
+    // Agregados estadísticos por naturaleza del gasto (primer dígito del grupo):
+    //  5 = corriente · 7 y 8 = inversión/capital · 9 = aplicación del financiamiento.
+    const corriente = cero();
+    const inversion = cero();
+    const otros = cero();
+
     partidas.forEach((p) => {
       sumarEn(totalEgresos, p);
       const g = getGrupo(p.codigo);
       if (GRUPOS_EXCLUIDOS_198_1.has(g)) sumarEn(exclusionesPorGrupo[g], p);
+      const nat = g ? Math.floor(g / 10) : 0;
+      if (nat === 5) sumarEn(corriente, p);
+      else if (nat === 7 || nat === 8) sumarEn(inversion, p);
+      else sumarEn(otros, p);
     });
+
+    const resumen = {
+      numPartidas: partidas.length,
+      presupuestoTotal: totalEgresos, // codificado/devengado por fase
+      corriente,
+      inversion,
+      otros,
+    };
 
     const totalExclusiones = cero();
     Object.values(exclusionesPorGrupo).forEach((e) =>
@@ -363,6 +381,7 @@ export function useRamp({
       umbral,
       plazos,
       consecuencia,
+      resumen,
       anexoA,
       anexoB,
       naturaleza7,

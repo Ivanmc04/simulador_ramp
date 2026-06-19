@@ -44,14 +44,17 @@ export default function CargaDatos({ presupuesto }) {
       {via === 'excel' && <CargaExcel presupuesto={presupuesto} />}
       {via === 'pdf' && <CargaPDF presupuesto={presupuesto} />}
 
-      <TablaPartidas presupuesto={presupuesto} />
+      <TablaPartidas presupuesto={presupuesto} via={via} />
     </div>
   );
 }
 
-// --- Tabla editable de partidas (común a las tres vías) ----------------------
-function TablaPartidas({ presupuesto }) {
+// --- Tabla editable de partidas ---------------------------------------------
+// El botón "Agregar partida" sólo aparece en modo manual; en Excel/PDF la
+// tabla muestra las partidas cargadas (editables) sin permitir agregar a mano.
+function TablaPartidas({ presupuesto, via }) {
   const { partidas, addPartida, updatePartida, removePartida } = presupuesto;
+  const esManual = via === 'manual';
 
   return (
     <div className="mt-4">
@@ -59,15 +62,18 @@ function TablaPartidas({ presupuesto }) {
         <h3 className="text-sm font-semibold text-slate-600">
           Partidas registradas ({partidas.length})
         </h3>
-        <button className="btn-primary" onClick={addPartida}>
-          + Agregar partida
-        </button>
+        {esManual && (
+          <button className="btn-primary" onClick={addPartida}>
+            + Agregar partida
+          </button>
+        )}
       </div>
 
       {partidas.length === 0 ? (
         <VacioHint>
-          No hay partidas. Use “+ Agregar partida”, cargue un Excel/PDF, o pulse
-          “Cargar datos de ejemplo”.
+          {esManual
+            ? 'No hay partidas. Use “+ Agregar partida” para ingresarlas una a una.'
+            : 'No hay partidas. Pulse “Cargar archivo” para importar la cédula.'}
         </VacioHint>
       ) : (
         <div className="card overflow-x-auto">
@@ -193,8 +199,8 @@ function CargaExcel({ presupuesto }) {
         onChange={onFile}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <button className="btn-secondary" onClick={() => inputRef.current?.click()}>
-          Seleccionar archivo Excel/CSV
+        <button className="btn-primary" onClick={() => inputRef.current?.click()}>
+          Cargar archivo Excel
         </button>
         {hojas.length > 1 && (
           <select
@@ -209,9 +215,6 @@ function CargaExcel({ presupuesto }) {
             ))}
           </select>
         )}
-        <span className="text-xs text-slate-500">
-          Mapeo automático de columnas de la cédula e-SIGEF.
-        </span>
       </div>
 
       {error && <p className="text-sm text-rose-600">{error}</p>}
@@ -250,12 +253,9 @@ function CargaPDF({ presupuesto }) {
     <div className="card space-y-3 p-4">
       <input ref={inputRef} type="file" accept=".pdf" className="hidden" onChange={onFile} />
       <div className="flex flex-wrap items-center gap-3">
-        <button className="btn-secondary" onClick={() => inputRef.current?.click()}>
-          Seleccionar archivo PDF
+        <button className="btn-primary" onClick={() => inputRef.current?.click()}>
+          Cargar archivo PDF
         </button>
-        <span className="text-xs text-slate-500">
-          Extracción heurística con PDF.js. Revise la previsualización antes de importar.
-        </span>
       </div>
       {cargando && <p className="text-sm text-slate-500">Procesando PDF…</p>}
       {error && <p className="text-sm text-rose-600">{error}</p>}

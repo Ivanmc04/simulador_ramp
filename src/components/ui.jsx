@@ -82,6 +82,25 @@ export function SectionTitle({ titulo, articulo, children }) {
   );
 }
 
+/** Tarjeta de dato estadístico, con barra de acento de color e ícono opcional. */
+export function Stat({ label, value, sub, accent = 'bg-ramp-600', icon = null, moneda = true }) {
+  return (
+    <div className="card group relative overflow-hidden p-4 transition hover:shadow-md">
+      <span className={`absolute inset-y-0 left-0 w-1 ${accent}`} />
+      <div className="flex items-start justify-between gap-2 pl-1.5">
+        <div className="text-[11px] font-semibold uppercase leading-tight tracking-wide text-slate-500">
+          {label}
+        </div>
+        {icon && <div className="flex-none text-slate-300 transition group-hover:text-slate-400">{icon}</div>}
+      </div>
+      <div className="mt-1.5 pl-1.5 text-2xl font-bold tabular-nums text-ramp-900">
+        {moneda ? fmtUSD(value) : value}
+      </div>
+      {sub && <div className="mt-0.5 pl-1.5 text-xs text-slate-400">{sub}</div>}
+    </div>
+  );
+}
+
 export function Kpi({ titulo, valor, sub, tono = 'azul', moneda = true }) {
   return (
     <div className="card p-4">

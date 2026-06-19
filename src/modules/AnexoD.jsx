@@ -37,9 +37,23 @@ export default function AnexoD({ results, config, presupuesto }) {
         </Badge>
         <span className="text-slate-500">
           {obligatorio
-            ? 'Anexo D obligatorio para el tercer y cuarto trimestre (Art. 12 Acuerdo MEF).'
+            ? 'Anexos D y E son obligatorios para el tercer y cuarto trimestre (Art. 12 Acuerdo MEF).'
             : 'Anexo D opcional para el primer y segundo trimestre.'}
         </span>
+      </div>
+
+      <div className="mb-4 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+        <p>
+          <strong>¿Para qué sirve?</strong> Este anexo contrasta el gasto computable de{' '}
+          <strong>naturaleza 7</strong> (grupos 73, 75 y 77) con los proyectos de inversión
+          registrados en SIGAD. La consistencia se cumple cuando el total devengado de los
+          proyectos es <strong>igual o mayor</strong> al gasto de naturaleza 7 (Art. 16 Acuerdo MEF).
+        </p>
+        <p className="mt-1 text-xs text-sky-800">
+          Registre cada proyecto de inversión con su monto codificado y devengado. Al agregar una
+          fila nueva, complete sus montos: una fila vacía cuenta como $0,00 y hará que la regla
+          aparezca temporalmente como inconsistente.
+        </p>
       </div>
 
       {sigadProyectos.length === 0 ? (
@@ -145,8 +159,36 @@ export default function AnexoD({ results, config, presupuesto }) {
             </div>
           </div>
         </div>
-        {!s.valido && (
-          <p className="mt-2 text-sm text-rose-700">{s.mensaje}</p>
+        {s.valido ? (
+          s.hayDatos && (
+            <p className="mt-2 text-xs text-emerald-700">
+              El gasto computable de naturaleza 7 ({fmtUSD(s.naturaleza7Dev)}) no supera el total
+              devengado de los proyectos SIGAD ({fmtUSD(s.totalSIGAD.devengado)}). Cumple el Art. 16.
+            </p>
+          )
+        ) : (
+          <div className="mt-2 space-y-1.5 text-sm text-rose-700">
+            <p>
+              <strong>¿Qué significa?</strong> El gasto de inversión de naturaleza 7 (grupos 73, 75 y
+              77) de la cédula supera en <strong>{fmtUSD(s.exceso)}</strong> el total devengado de los
+              proyectos registrados aquí. El Art. 16 exige que ese gasto no exceda el monto agregado
+              de los proyectos de inversión en SIGAD.
+            </p>
+            {s.totalSIGAD.devengado === 0 ? (
+              <p>
+                <strong>Por qué cambió al agregar un proyecto:</strong> la(s) fila(s) recién
+                agregada(s) aún no tienen montos, por lo que el total SIGAD es $0,00. Complete el{' '}
+                <em>codificado</em> y el <em>devengado</em> de cada proyecto hasta que la suma alcance
+                al menos {fmtUSD(s.naturaleza7Dev)}.
+              </p>
+            ) : (
+              <p>
+                <strong>Cómo resolverlo:</strong> registre los proyectos de inversión faltantes o
+                ajuste sus montos para que el total devengado de SIGAD sea igual o mayor a{' '}
+                {fmtUSD(s.naturaleza7Dev)}.
+              </p>
+            )}
+          </div>
         )}
       </div>
     </div>

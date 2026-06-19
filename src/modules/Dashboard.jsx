@@ -12,7 +12,7 @@ import {
 } from 'recharts';
 import { SectionTitle, Stat, Semaforo, Alerta, VacioHint } from '../components/ui.jsx';
 import MarcoNormativo from '../components/MarcoNormativo.jsx';
-import { fmtUSD, fmtNum, fmtPct } from '../utils/formato.js';
+import { fmtUSD, fmtNum, fmtPct, fmtDec } from '../utils/formato.js';
 
 // Íconos en línea (sin dependencias) para las tarjetas estadísticas.
 const Ico = {
@@ -62,13 +62,36 @@ function estadoSemaforo(indicador, umbral) {
     return {
       color: 'yellow',
       estado: 'EN RIESGO',
-      mensaje: `Indicador ${fmtPct(indicador)} — faltan ${(umbral - indicador).toFixed(1)} puntos`,
+      mensaje: `Indicador ${fmtPct(indicador)} — faltan ${fmtDec(umbral - indicador)} puntos`,
     };
   return { color: 'red', estado: 'NO CUMPLE', mensaje: `Indicador ${fmtPct(indicador)} bajo el umbral ${umbral}%` };
 }
 
 const colorBarra = (ind, umbral) =>
   ind >= umbral ? '#10b981' : ind >= umbral - 5 ? '#f59e0b' : '#f43f5e';
+
+// Tooltip del gráfico por fase: muestra el porcentaje Y los montos.
+function ChartTooltip({ active, payload, label }) {
+  if (!active || !payload || !payload.length) return null;
+  const d = payload[0].payload;
+  const Fila = ({ k, v }) => (
+    <div className="flex justify-between gap-6">
+      <span className="text-slate-500">{k}</span>
+      <span className="font-medium tabular-nums text-slate-800">{v}</span>
+    </div>
+  );
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
+      <div className="mb-1 font-semibold text-ramp-900">{label}</div>
+      <Fila k="Indicador" v={fmtPct(d.indicador)} />
+      <Fila k="Gasto computable [B]" v={fmtUSD(d.numerador)} />
+      <Fila k="Egresos no financieros [A]" v={fmtUSD(d.denominador)} />
+      <div className="mt-1 border-t border-slate-100 pt-1">
+        <Fila k="Umbral" v={`${d.umbral}%`} />
+      </div>
+    </div>
+  );
+}
 
 export default function Dashboard({ results, config, presupuesto }) {
   if (!results.hayDatos)
@@ -88,6 +111,8 @@ export default function Dashboard({ results, config, presupuesto }) {
     fase: i.etiqueta,
     indicador: i.indicador,
     umbral: i.umbral,
+    numerador: i.numeradorValidado,
+    denominador: i.denominador,
   }));
 
   return (
@@ -148,7 +173,7 @@ export default function Dashboard({ results, config, presupuesto }) {
       {(() => {
         const R = results.resumen;
         const total = R.presupuestoTotal.codificado || 0;
-        const pct = (x) => (total > 0 ? `${((x / total) * 100).toFixed(1)}% del total` : '—');
+        const pct = (x) => (total > 0 ? `${fmtDec((x / total) * 100)}% del total` : '—');
         return (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <Stat label="Partidas" value={fmtNum(R.numPartidas).replace(/\.00$/, '')} moneda={false} sub="ítems del presupuesto" accent="bg-comaga-azul" icon={Ico.lista} />
@@ -202,7 +227,7 @@ export default function Dashboard({ results, config, presupuesto }) {
           {!fc.cumple && (
             <>
               <span>
-                Brecha: <strong>{fc.brecha.toFixed(1)} puntos</strong>
+                Brecha: <strong>{fmtDec(fc.brecha)} puntos</strong>
               </span>
               <span>
                 Faltante: <strong>{fmtUSD(fc.brechaUSD)}</strong>
@@ -232,7 +257,7 @@ export default function Dashboard({ results, config, presupuesto }) {
             <BarChart data={chartData} margin={{ top: 20, right: 20, left: 0, bottom: 0 }}>
               <XAxis dataKey="fase" tick={{ fontSize: 12 }} />
               <YAxis unit="%" domain={[0, 100]} tick={{ fontSize: 12 }} />
-              <Tooltip formatter={(v) => fmtPct(v)} />
+              <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(46,49,146,0.06)' }} />
               <ReferenceLine
                 y={results.umbral}
                 stroke="#0f172a"

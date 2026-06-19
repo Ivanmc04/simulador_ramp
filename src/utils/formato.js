@@ -1,34 +1,40 @@
-// Formateo monetario y numérico — USD con separador de miles (Intl.NumberFormat).
-// Ecuador usa USD: separador de miles con coma y decimales con punto.
+// Formateo monetario y numérico para USD con convención local:
+// separador de MILES = punto (.) y separador de DECIMALES = coma (,).
+// Ej.: 1234567.5 -> "1.234.567,50".
+//
+// Se formatea con Intl en-US (miles ',' / decimales '.') y luego se INTERCAMBIAN
+// los separadores, garantizando el resultado en cualquier entorno/ICU.
+function intercambiarSeparadores(s) {
+  return s.replace(/[.,]/g, (m) => (m === ',' ? '.' : ','));
+}
 
-const usdFormatter = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+/** Formatea un número con punto de miles y coma decimal (N decimales). */
+export function fmtNum(n, decimales = 2) {
+  const v = Number(n);
+  const x = Number.isFinite(v) ? v : 0;
+  const s = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: decimales,
+    maximumFractionDigits: decimales,
+  }).format(x);
+  return intercambiarSeparadores(s);
+}
 
-const numFormatter = new Intl.NumberFormat('en-US', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
-/** Formatea un número como USD: 1234567.5 -> "$1,234,567.50" */
+/** Formatea un número como USD: 1234567.5 -> "$1.234.567,50" */
 export function fmtUSD(n) {
   const v = Number(n);
-  return usdFormatter.format(Number.isFinite(v) ? v : 0);
+  const x = Number.isFinite(v) ? v : 0;
+  return (x < 0 ? '-$' : '$') + fmtNum(Math.abs(x), 2);
 }
 
-/** Formatea un número con separador de miles y 2 decimales. */
-export function fmtNum(n) {
-  const v = Number(n);
-  return numFormatter.format(Number.isFinite(v) ? v : 0);
-}
-
-/** Formatea un porcentaje: 67.345 -> "67.3%" */
+/** Formatea un porcentaje con coma decimal: 67.345 -> "67,3%" */
 export function fmtPct(n, decimales = 1) {
+  return `${fmtNum(n, decimales)}%`;
+}
+
+/** Número con coma decimal SIN separador de miles (para "puntos", %, etc.). */
+export function fmtDec(n, decimales = 1) {
   const v = Number(n);
-  return `${(Number.isFinite(v) ? v : 0).toFixed(decimales)}%`;
+  return (Number.isFinite(v) ? v : 0).toFixed(decimales).replace('.', ',');
 }
 
 /**

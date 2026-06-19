@@ -301,9 +301,9 @@ export function useRamp({
         id: 'incumplimiento',
         severidad: 'critico',
         titulo: 'Riesgo de incumplimiento de la RAMP',
-        mensaje: `Indicador devengado ${faseClave.indicador.toFixed(
-          1
-        )}% < umbral ${umbral}%. Art. 198.6 COOTAD: ante incumplimiento definitivo, el MEF aplicará los porcentajes del Art. 271 de la Constitución e informará a la Contraloría General del Estado.`,
+        mensaje: `Indicador devengado ${faseClave.indicador
+          .toFixed(1)
+          .replace('.', ',')}% < umbral ${umbral}%. Art. 198.6 COOTAD: ante incumplimiento definitivo, el MEF aplicará los porcentajes del Art. 271 de la Constitución e informará a la Contraloría General del Estado.`,
         accion: 'Reprogramar gasto de inversión antes del cierre',
       });
     }

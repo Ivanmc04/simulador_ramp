@@ -83,11 +83,6 @@ export function usePresupuesto() {
     setPartidas(withId(nuevas));
   }, []);
 
-  /** Agrega partidas sin borrar las existentes (carga incremental). */
-  const agregarPartidas = useCallback((nuevas) => {
-    setPartidas((prev) => [...prev, ...withId(nuevas)]);
-  }, []);
-
   // --- Anexo D: proyectos SIGAD --------------------------------------------
   const addProyectoSIGAD = useCallback(
     () =>
@@ -181,7 +176,6 @@ export function usePresupuesto() {
     updatePartida,
     removePartida,
     reemplazarPartidas,
-    agregarPartidas,
     sigadProyectos,
     addProyectoSIGAD,
     updateProyectoSIGAD,

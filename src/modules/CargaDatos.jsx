@@ -275,23 +275,19 @@ function PreviewImport({ preview, presupuesto }) {
         <span className="text-sm font-semibold text-slate-700">
           {partidas.length} partida(s) detectada(s) · codificado {fmtUSD(total)}
         </span>
-        <div className="flex gap-2">
-          <button
-            className="btn-secondary"
-            disabled={!partidas.length}
-            onClick={() => presupuesto.agregarPartidas(partidas)}
-          >
-            Añadir a las existentes
-          </button>
-          <button
-            className="btn-primary"
-            disabled={!partidas.length}
-            onClick={() => presupuesto.reemplazarPartidas(partidas)}
-          >
-            Reemplazar todo
-          </button>
-        </div>
+        <button
+          className="btn-primary"
+          disabled={!partidas.length}
+          onClick={() => presupuesto.reemplazarPartidas(partidas)}
+        >
+          Importar partidas
+        </button>
       </div>
+      {presupuesto.partidas.length > 0 && (
+        <p className="mb-1 text-xs text-amber-700">
+          ⚠ Se reemplazarán las {presupuesto.partidas.length} partidas cargadas actualmente.
+        </p>
+      )}
       {advertencias?.map((a, i) => (
         <p key={i} className="text-xs text-amber-700">
           ⚠ {a}

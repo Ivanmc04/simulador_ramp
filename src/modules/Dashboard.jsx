@@ -82,7 +82,7 @@ function ChartTooltip({ active, payload, label }) {
   );
   return (
     <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
-      <div className="mb-1 font-semibold text-ramp-900">{label}</div>
+      <div className="mb-1 font-semibold text-ramp-900">{d.etiqueta || label}</div>
       <Fila k="Indicador" v={fmtPct(d.indicador)} />
       <Fila k="Gasto computable [B]" v={fmtUSD(d.numerador)} />
       <Fila k="Egresos no financieros [A]" v={fmtUSD(d.denominador)} />
@@ -107,8 +107,12 @@ export default function Dashboard({ results, config, presupuesto }) {
   const fc = results.faseClave; // devengado
   const sem = estadoSemaforo(fc.indicador, results.umbral);
 
+  // Etiquetas cortas para el eje X (la larga "Asignación Inicial" se recortaba
+  // y dejaba sin nombre a la primera columna).
+  const ETIQ_CORTA = { inicial: 'Inicial', codificado: 'Codificado', devengado: 'Devengado', pagado: 'Pagado' };
   const chartData = results.indicadores.map((i) => ({
-    fase: i.etiqueta,
+    fase: ETIQ_CORTA[i.fase] || i.etiqueta,
+    etiqueta: i.etiqueta,
     indicador: i.indicador,
     umbral: i.umbral,
     numerador: i.numeradorValidado,
@@ -255,7 +259,7 @@ export default function Dashboard({ results, config, presupuesto }) {
         <div style={{ width: '100%', height: 280 }}>
           <ResponsiveContainer>
             <BarChart data={chartData} margin={{ top: 20, right: 20, left: 0, bottom: 0 }}>
-              <XAxis dataKey="fase" tick={{ fontSize: 12 }} />
+              <XAxis dataKey="fase" interval={0} tick={{ fontSize: 12 }} />
               <YAxis unit="%" domain={[0, 100]} tick={{ fontSize: 12 }} />
               <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(46,49,146,0.06)' }} />
               <ReferenceLine

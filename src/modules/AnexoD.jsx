@@ -12,6 +12,24 @@ export default function AnexoD({ results, config, presupuesto }) {
   const s = results.sigad;
   const obligatorio = results.corteInfo.obligatorioDE;
 
+  // Coherencia presupuestaria de cada proyecto: codificado ≥ devengado ≥ pagado.
+  const errorCelda = (p, c) => {
+    if (c === 'devengado' && (p.devengado || 0) > (p.codificado || 0) + 0.005)
+      return 'El devengado no puede superar el codificado.';
+    if (c === 'pagado' && (p.pagado || 0) > (p.devengado || 0) + 0.005)
+      return 'El pagado no puede superar el devengado.';
+    return null;
+  };
+  const erroresProyectos = sigadProyectos.flatMap((p) => {
+    const id = p.codigoSENPLADES || p.nombreProyecto || 'Proyecto sin código';
+    const e = [];
+    if ((p.devengado || 0) > (p.codificado || 0) + 0.005)
+      e.push(`${id}: el devengado (${fmtUSD(p.devengado)}) supera el codificado (${fmtUSD(p.codificado)}).`);
+    if ((p.pagado || 0) > (p.devengado || 0) + 0.005)
+      e.push(`${id}: el pagado (${fmtUSD(p.pagado)}) supera el devengado (${fmtUSD(p.devengado)}).`);
+    return e;
+  });
+
   return (
     <div>
       <SectionTitle
@@ -95,15 +113,21 @@ export default function AnexoD({ results, config, presupuesto }) {
                       }
                     />
                   </td>
-                  {['codificado', 'devengado', 'pagado'].map((c) => (
-                    <td key={c} className="td text-right">
-                      <NumberInput
-                        className="input w-28 text-right"
-                        value={p[c]}
-                        onChange={(n) => updateProyectoSIGAD(p.id, c, n)}
-                      />
-                    </td>
-                  ))}
+                  {['codificado', 'devengado', 'pagado'].map((c) => {
+                    const err = errorCelda(p, c);
+                    return (
+                      <td key={c} className="td text-right">
+                        <NumberInput
+                          className={`input w-28 text-right ${
+                            err ? 'border-rose-500 bg-rose-50 text-rose-700' : ''
+                          }`}
+                          value={p[c]}
+                          onChange={(n) => updateProyectoSIGAD(p.id, c, n)}
+                          title={err || undefined}
+                        />
+                      </td>
+                    );
+                  })}
                   <td className="td">
                     <button
                       className="btn-ghost text-rose-600"
@@ -124,6 +148,25 @@ export default function AnexoD({ results, config, presupuesto }) {
               </tr>
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Errores de coherencia presupuestaria de los proyectos */}
+      {erroresProyectos.length > 0 && (
+        <div className="mt-3 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800">
+          <div className="font-semibold">
+            Errores de coherencia en los proyectos ({erroresProyectos.length})
+          </div>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">
+            {erroresProyectos.map((m, i) => (
+              <li key={i}>{m}</li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-xs">
+            Regla presupuestaria: <strong>codificado ≥ devengado ≥ pagado</strong>. No se puede
+            devengar más de lo codificado ni pagar más de lo devengado. Corrija los valores
+            resaltados en rojo.
+          </p>
         </div>
       )}
 

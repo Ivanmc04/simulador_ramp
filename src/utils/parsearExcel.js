@@ -148,17 +148,20 @@ function soloHojas(partidas) {
   );
 }
 
-// Coherencia presupuestaria: el codificado no puede ser menor al devengado ni al
-// pagado (no se puede devengar/pagar más de lo codificado). Se corrige el
-// codificado al mayor de los tres, SIN alterar devengado/pagado (el indicador
-// RAMP se basa en el devengado).
+// Coherencia presupuestaria de la cadena de ejecución: codificado ≥ devengado ≥
+// pagado. Se limita el pagado al devengado y se eleva el codificado al mayor de
+// los tres, SIN alterar el devengado (el indicador RAMP se basa en el devengado).
 export function sanearCoherencia(partidas) {
   let ajustadas = 0;
   const out = partidas.map((p) => {
-    const cod = Math.max(p.codificado || 0, p.devengado || 0, p.pagado || 0);
-    if (cod !== (p.codificado || 0)) {
+    const dev = p.devengado || 0;
+    const pag0 = p.pagado || 0;
+    const cod0 = p.codificado || 0;
+    const pag = Math.min(pag0, dev); // no se puede pagar más de lo devengado
+    const cod = Math.max(cod0, dev, pag); // no se puede devengar/pagar más de lo codificado
+    if (cod !== cod0 || pag !== pag0) {
       ajustadas++;
-      return { ...p, codificado: cod };
+      return { ...p, codificado: cod, pagado: pag };
     }
     return p;
   });

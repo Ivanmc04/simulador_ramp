@@ -253,9 +253,14 @@ export default function Dashboard({ results, config, presupuesto }) {
 
       {/* Gráfico por fase */}
       <div className="card p-5">
-        <h3 className="mb-3 text-sm font-semibold text-slate-700">
+        <h3 className="text-sm font-semibold text-slate-700">
           Indicador por fase presupuestaria vs. umbral
         </h3>
+        <p className="mb-3 text-xs text-slate-400">
+          Cada barra es el <strong>% de cumplimiento</strong> de la fase (gasto computable ÷
+          egresos no financieros), no un monto. Por las reformas, una fase puede tener mayor o
+          menor proporción computable que otra. Los montos se ven al pasar el cursor.
+        </p>
         <div style={{ width: '100%', height: 280 }}>
           <ResponsiveContainer>
             <BarChart data={chartData} margin={{ top: 20, right: 20, left: 0, bottom: 0 }}>

@@ -76,6 +76,8 @@ function TablaPartidas({ presupuesto, via }) {
             : 'No hay partidas. Pulse “Cargar archivo” para importar la cédula.'}
         </VacioHint>
       ) : (
+        <>
+        <LeyendaClasificacion />
         <div className="card overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200">
             <thead className="bg-slate-50">
@@ -154,7 +156,36 @@ function TablaPartidas({ presupuesto, via }) {
             </tbody>
           </table>
         </div>
+        </>
       )}
+    </div>
+  );
+}
+
+// Leyenda de las clasificaciones (aclara que "fuera de base" es la exclusión
+// legal del Art. 198.1, no un error de reconocimiento).
+function LeyendaClasificacion() {
+  const items = [
+    ['verde', 'COMPUTABLE', 'Integra el numerador [B] — gasto de inversión computable (grupos 73 habilitado, 75, 77, 84, 88). Art. 198.2.'],
+    ['ambar', 'NO COMPUTABLE', 'Integra el denominador [A] pero no es inversión computable (gasto corriente, personal de inversión, etc.).'],
+    ['gris', 'FUERA DE BASE', 'Excluido del denominador por Art. 198.1: egresos financieros y de deuda/pasivos (grupos 56, 87, 96, 97, 98, 99). No es un error.'],
+    ['rojo', 'EXCLUIDO', 'Ítem del Grupo 73 expresamente prohibido (73.02.05/21/48/49). Art. 198.2.'],
+  ];
+  return (
+    <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+      <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        ¿Qué significa cada clasificación?
+      </div>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {items.map(([tono, texto, desc]) => (
+          <div key={texto} className="flex items-start gap-2 text-xs text-slate-600">
+            <span className="mt-0.5 flex-none">
+              <Badge tono={tono}>{texto}</Badge>
+            </span>
+            <span>{desc}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

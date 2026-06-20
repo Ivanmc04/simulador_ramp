@@ -148,6 +148,23 @@ function soloHojas(partidas) {
   );
 }
 
+// Coherencia presupuestaria: el codificado no puede ser menor al devengado ni al
+// pagado (no se puede devengar/pagar más de lo codificado). Se corrige el
+// codificado al mayor de los tres, SIN alterar devengado/pagado (el indicador
+// RAMP se basa en el devengado).
+export function sanearCoherencia(partidas) {
+  let ajustadas = 0;
+  const out = partidas.map((p) => {
+    const cod = Math.max(p.codificado || 0, p.devengado || 0, p.pagado || 0);
+    if (cod !== (p.codificado || 0)) {
+      ajustadas++;
+      return { ...p, codificado: cod };
+    }
+    return p;
+  });
+  return { partidas: out, ajustadas };
+}
+
 // ---- Modo TABLA (cédula con encabezados) -----------------------------------
 function parsearTabla(filas) {
   const { fila, mapa } = detectarFilaEncabezado(filas);
@@ -244,6 +261,10 @@ export function parsearHoja(wb, nombreHoja) {
   partidas = soloHojas(partidas);
   const subtotales = antes - partidas.length;
 
+  // Coherencia presupuestaria.
+  const san = sanearCoherencia(partidas);
+  partidas = san.partidas;
+
   if (!partidas.length)
     advertencias.push(
       'No se reconocieron partidas con código presupuestario válido. Verifique el archivo o use el ingreso manual.'
@@ -252,6 +273,10 @@ export function parsearHoja(wb, nombreHoja) {
     advertencias.push('Formato tipo reporte detectado (código y montos en filas separadas).');
   if (subtotales > 0)
     advertencias.push(`${subtotales} fila(s) de subtotal (grupo/subgrupo) omitida(s) para evitar doble conteo.`);
+  if (san.ajustadas > 0)
+    advertencias.push(
+      `${san.ajustadas} partida(s) con codificado menor al devengado/pagado: se ajustó el codificado por coherencia.`
+    );
   if (ignoradas) advertencias.push(`${ignoradas} fila(s) ignorada(s) (totales o sin código válido).`);
 
   return { partidas, advertencias, columnasDetectadas: mapa, modo };

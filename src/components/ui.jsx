@@ -83,7 +83,17 @@ export function SectionTitle({ titulo, articulo, children }) {
 }
 
 /** Tarjeta de dato estadístico, con barra de acento de color e ícono opcional. */
-export function Stat({ label, value, sub, accent = 'bg-ramp-600', icon = null, moneda = true }) {
+export function Stat({ label, value, sub, accent = 'bg-ramp-600', icon = null, moneda = true, centrado = false }) {
+  const valor = moneda ? fmtUSD(value) : value;
+  if (centrado)
+    return (
+      <div className="card relative flex flex-col items-center justify-center overflow-hidden p-4 text-center transition hover:shadow-md">
+        <span className={`absolute inset-y-0 left-0 w-1 ${accent}`} />
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</div>
+        <div className="my-1 text-3xl font-bold tabular-nums text-ramp-900">{valor}</div>
+        {sub && <div className="text-xs text-slate-400">{sub}</div>}
+      </div>
+    );
   return (
     <div className="card group relative overflow-hidden p-4 transition hover:shadow-md">
       <span className={`absolute inset-y-0 left-0 w-1 ${accent}`} />
@@ -93,9 +103,7 @@ export function Stat({ label, value, sub, accent = 'bg-ramp-600', icon = null, m
         </div>
         {icon && <div className="flex-none text-slate-300 transition group-hover:text-slate-400">{icon}</div>}
       </div>
-      <div className="mt-1.5 pl-1.5 text-2xl font-bold tabular-nums text-ramp-900">
-        {moneda ? fmtUSD(value) : value}
-      </div>
+      <div className="mt-1.5 pl-1.5 text-2xl font-bold tabular-nums text-ramp-900">{valor}</div>
       {sub && <div className="mt-0.5 pl-1.5 text-xs text-slate-400">{sub}</div>}
     </div>
   );

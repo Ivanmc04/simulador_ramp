@@ -10,6 +10,7 @@
 // =============================================================================
 import { parseMonto } from './formato.js';
 import { normalizarCodigo, esCodigoEgreso } from '../constants/clasificador.js';
+import { sanearCoherencia } from './parsearExcel.js';
 
 // Carga diferida de PDF.js desde el propio origen. Resuelve las rutas con
 // document.baseURI para que funcione tanto en la raíz como en un subdirectorio.
@@ -197,15 +198,20 @@ export function parsearTextoPDF(paginas) {
   const hojas = validas.filter(
     (p, i) => !dig.some((o, j) => j !== i && o.length > dig[i].length && o.startsWith(dig[i]))
   );
+  const san = sanearCoherencia(hojas);
 
   const advertencias = [];
-  if (!hojas.length)
+  if (!san.partidas.length)
     advertencias.push(
       'No se reconocieron partidas. Revise el PDF o utilice el ingreso manual / Excel.'
     );
   const subtotales = validas.length - hojas.length;
   if (subtotales > 0)
     advertencias.push(`${subtotales} subtotal(es) omitido(s) para evitar doble conteo.`);
+  if (san.ajustadas > 0)
+    advertencias.push(
+      `${san.ajustadas} partida(s) con codificado menor al devengado/pagado: se ajustó el codificado por coherencia.`
+    );
   if (ignoradas) advertencias.push(`${ignoradas} línea(s) descartada(s).`);
-  return { partidas: hojas, advertencias };
+  return { partidas: san.partidas, advertencias };
 }

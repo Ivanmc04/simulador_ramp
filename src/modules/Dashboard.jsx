@@ -176,7 +176,7 @@ export default function Dashboard({ results, config, presupuesto }) {
         const pct = (x) => (total > 0 ? `${fmtDec((x / total) * 100)}% del total` : '—');
         return (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            <Stat label="Partidas" value={fmtNum(R.numPartidas).replace(/\.00$/, '')} moneda={false} sub="ítems del presupuesto" accent="bg-comaga-azul" icon={Ico.lista} />
+            <Stat label="Partidas" value={fmtNum(R.numPartidas, 0)} moneda={false} sub="ítems del presupuesto" accent="bg-comaga-azul" centrado />
             <Stat label="Presupuesto total" value={total} sub="codificado" accent="bg-ramp-700" icon={Ico.billete} />
             <Stat label="Gasto corriente" value={R.corriente.codificado} sub={pct(R.corriente.codificado)} accent="bg-comaga-naranja" icon={Ico.recibo} />
             <Stat label="Gasto de inversión" value={R.inversion.codificado} sub={pct(R.inversion.codificado)} accent="bg-comaga-verde" icon={Ico.obra} />

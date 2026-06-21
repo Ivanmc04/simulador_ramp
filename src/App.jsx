@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { UserButton, useUser } from '@clerk/clerk-react';
 import { usePresupuesto } from './hooks/usePresupuesto.js';
 import { useRamp } from './hooks/useRamp.js';
 import { CORTES, TIPOS_GAD } from './constants/cortes.js';
@@ -37,6 +38,7 @@ const DOT = {
 
 export default function App() {
   const presupuesto = usePresupuesto();
+  const { user } = useUser();
   const { config, setConfig } = presupuesto;
   const [iniciado, setIniciado] = useState(false);
   const [activo, setActivo] = useState('dashboard');
@@ -151,6 +153,23 @@ export default function App() {
           >
             Limpiar datos
           </button>
+
+          {/* Usuario en sesión + cerrar sesión (menú de Clerk) */}
+          <div className="mt-3 flex items-center gap-2 rounded-lg bg-slate-50 p-2">
+            <UserButton
+              afterSignOutUrl="/"
+              appearance={{ elements: { avatarBox: 'h-7 w-7' } }}
+            />
+            <div className="min-w-0 leading-tight">
+              <div
+                className="truncate text-xs font-medium text-slate-700"
+                title={user?.primaryEmailAddress?.emailAddress}
+              >
+                {user?.fullName || user?.primaryEmailAddress?.emailAddress || 'Usuario'}
+              </div>
+              <div className="text-[10px] text-slate-400">Sesión activa</div>
+            </div>
+          </div>
         </div>
       </aside>
 

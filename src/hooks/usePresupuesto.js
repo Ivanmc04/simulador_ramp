@@ -32,7 +32,9 @@ const FIRMAS_VACIO = {
   // El cargo de la autoridad ejecutiva se deriva del tipo de GAD y del género
   // (Alcalde/Alcaldesa o Prefecto/Prefecta), por eso no se fija aquí.
   ejecutiva: { nombre: '', genero: 'M' },
-  receptora88: { nombre: '', cargo: 'Máx. Autoridad Financiera (entidad receptora)', entidad: '' },
+  // El rol ("Máx. Autoridad Financiera — Entidad Receptora") ya se muestra como
+  // título; el cargo queda libre para el puesto específico y no se duplica.
+  receptora88: { nombre: '', cargo: '', entidad: '' },
 };
 
 const CONFIG_INICIAL = {

@@ -21,95 +21,98 @@ const ROLES = [
   },
 ];
 
+// Tarjeta de una firma. Definida a nivel de módulo (NO dentro de Firmas) para que
+// React no la remonte en cada render: si se define en línea, el input pierde el
+// foco con cada tecla.
+function Campo({ rol, titulo, base, campoEntidad, generoControl, firmas, updateFirma, config, tipoLabel }) {
+  const genero = firmas[rol]?.genero || 'M';
+  const cargoDerivado = generoControl ? cargoEjecutivo(config.tipo, genero) : null;
+  return (
+    <div className="card p-4">
+      <div className="text-sm font-semibold text-ramp-900">{titulo}</div>
+      <p className="mt-0.5 text-xs text-slate-500">{base}</p>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="label">Nombres y apellidos</label>
+          <input
+            className="input"
+            value={firmas[rol]?.nombre || ''}
+            onChange={(e) => updateFirma(rol, 'nombre', e.target.value)}
+            placeholder="Ej. Eco. Juan Carlos Gómez"
+          />
+        </div>
+
+        {generoControl ? (
+          <>
+            <div>
+              <label className="label">Género de la autoridad</label>
+              <div className="flex gap-2">
+                {[
+                  ['M', 'Masculino'],
+                  ['F', 'Femenino'],
+                ].map(([g, l]) => (
+                  <label
+                    key={g}
+                    className={`flex-1 cursor-pointer rounded-lg border px-3 py-2 text-center text-sm ${
+                      genero === g
+                        ? 'border-ramp-600 bg-ramp-50 font-semibold text-ramp-700'
+                        : 'border-slate-300 text-slate-600'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      className="sr-only"
+                      name={`genero-${rol}`}
+                      checked={genero === g}
+                      onChange={() => updateFirma(rol, 'genero', g)}
+                    />
+                    {l}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="label">Cargo</label>
+              <input className="input bg-slate-50 font-medium" value={cargoDerivado} readOnly />
+              <p className="mt-1 text-xs text-slate-400">
+                Se ajusta automáticamente al tipo de GAD ({tipoLabel}
+                {config.tipo === 'PROVINCIAL' ? ' → Prefecto / Prefecta' : ' → Alcalde / Alcaldesa'}
+                ) y al género seleccionado.
+              </p>
+            </div>
+          </>
+        ) : (
+          <div>
+            <label className="label">Cargo</label>
+            <input
+              className="input"
+              value={firmas[rol]?.cargo || ''}
+              onChange={(e) => updateFirma(rol, 'cargo', e.target.value)}
+              placeholder={campoEntidad ? 'Ej. Director/a Financiero/a' : ''}
+            />
+          </div>
+        )}
+
+        {campoEntidad && (
+          <div className="sm:col-span-2">
+            <label className="label">Entidad receptora</label>
+            <input
+              className="input"
+              value={firmas[rol]?.entidad || ''}
+              onChange={(e) => updateFirma(rol, 'entidad', e.target.value)}
+              placeholder="Nombre de la entidad que recibe la transferencia"
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function Firmas({ presupuesto, results }) {
   const { firmas, updateFirma, config } = presupuesto;
   const tipoLabel = TIPOS_GAD.find((t) => t.id === config.tipo)?.label || 'Municipal';
-
-  const Campo = ({ rol, titulo, base, campoEntidad, generoControl }) => {
-    const genero = firmas[rol]?.genero || 'M';
-    const cargoDerivado = generoControl ? cargoEjecutivo(config.tipo, genero) : null;
-    return (
-      <div className="card p-4">
-        <div className="text-sm font-semibold text-ramp-900">{titulo}</div>
-        <p className="mt-0.5 text-xs text-slate-500">{base}</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="label">Nombres y apellidos</label>
-            <input
-              className="input"
-              value={firmas[rol]?.nombre || ''}
-              onChange={(e) => updateFirma(rol, 'nombre', e.target.value)}
-              placeholder="Ej. Eco. Juan Carlos Gómez"
-            />
-          </div>
-
-          {generoControl ? (
-            <>
-              <div>
-                <label className="label">Género de la autoridad</label>
-                <div className="flex gap-2">
-                  {[
-                    ['M', 'Masculino'],
-                    ['F', 'Femenino'],
-                  ].map(([g, l]) => (
-                    <label
-                      key={g}
-                      className={`flex-1 cursor-pointer rounded-lg border px-3 py-2 text-center text-sm ${
-                        genero === g
-                          ? 'border-ramp-600 bg-ramp-50 font-semibold text-ramp-700'
-                          : 'border-slate-300 text-slate-600'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        className="sr-only"
-                        name={`genero-${rol}`}
-                        checked={genero === g}
-                        onChange={() => updateFirma(rol, 'genero', g)}
-                      />
-                      {l}
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="label">Cargo</label>
-                <input className="input bg-slate-50 font-medium" value={cargoDerivado} readOnly />
-                <p className="mt-1 text-xs text-slate-400">
-                  Se ajusta automáticamente al tipo de GAD ({tipoLabel}
-                  {config.tipo === 'PROVINCIAL'
-                    ? ' → Prefecto / Prefecta'
-                    : ' → Alcalde / Alcaldesa'}
-                  ) y al género seleccionado.
-                </p>
-              </div>
-            </>
-          ) : (
-            <div>
-              <label className="label">Cargo</label>
-              <input
-                className="input"
-                value={firmas[rol]?.cargo || ''}
-                onChange={(e) => updateFirma(rol, 'cargo', e.target.value)}
-              />
-            </div>
-          )}
-
-          {campoEntidad && (
-            <div className="sm:col-span-2">
-              <label className="label">Entidad receptora</label>
-              <input
-                className="input"
-                value={firmas[rol]?.entidad || ''}
-                onChange={(e) => updateFirma(rol, 'entidad', e.target.value)}
-                placeholder="Nombre de la entidad que recibe la transferencia"
-              />
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
+  const props = { firmas, updateFirma, config, tipoLabel };
 
   return (
     <div>
@@ -139,7 +142,7 @@ export default function Firmas({ presupuesto, results }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {ROLES.map((r) => (
-          <Campo key={r.rol} {...r} />
+          <Campo key={r.rol} {...r} {...props} />
         ))}
       </div>
 
@@ -155,6 +158,7 @@ export default function Firmas({ presupuesto, results }) {
               titulo="Máxima Autoridad Financiera de la Entidad Receptora"
               base="Certifica el monto efectivamente devengado con cargo a los recursos transferidos (Art. 18)."
               campoEntidad
+              {...props}
             />
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
               El Art. 18 exige una certificación suscrita por ambas máximas autoridades

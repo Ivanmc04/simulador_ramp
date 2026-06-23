@@ -41,6 +41,32 @@ export default function AnexoE({ results, config, presupuesto }) {
   );
   const sinAplicacion = transferencias88.filter((t) => !t.aplicacion).length;
 
+  // Coherencia presupuestaria de cada transferencia en todo el ciclo:
+  // codificado ≥ devengado ≥ pagado.
+  const errorCeldaE = (t, c) => {
+    if (c === 'devengado' && (t.devengado || 0) > (t.codificado || 0) + 0.005)
+      return 'El devengado no puede superar el codificado.';
+    if (c === 'pagado' && (t.pagado || 0) > (t.devengado || 0) + 0.005)
+      return 'El pagado no puede superar el devengado.';
+    return null;
+  };
+  const erroresCoherencia = transferencias88.flatMap((t) => {
+    const id = t.itemPresupuestario || t.entidadReceptora || 'Transferencia sin identificar';
+    const e = [];
+    if ((t.devengado || 0) > (t.codificado || 0) + 0.005)
+      e.push(`${id}: el devengado supera el codificado.`);
+    if ((t.pagado || 0) > (t.devengado || 0) + 0.005)
+      e.push(`${id}: el pagado supera el devengado.`);
+    return e;
+  });
+  const ETIQ_FASE = {
+    inicial: 'inicial',
+    reformas: 'reformas',
+    codificado: 'codificado',
+    devengado: 'devengado',
+    pagado: 'pagado',
+  };
+
   if (!results.tieneGrupo88)
     return (
       <>
@@ -108,15 +134,21 @@ export default function AnexoE({ results, config, presupuesto }) {
                       />
                     </td>
                   ))}
-                  {['inicial', 'reformas', 'codificado', 'devengado', 'pagado'].map((c) => (
-                    <td key={c} className="td text-right">
-                      <NumberInput
-                        className="input w-24 text-right"
-                        value={t[c]}
-                        onChange={(n) => updateTransferencia88(t.id, c, n)}
-                      />
-                    </td>
-                  ))}
+                  {['inicial', 'reformas', 'codificado', 'devengado', 'pagado'].map((c) => {
+                    const err = errorCeldaE(t, c);
+                    return (
+                      <td key={c} className="td text-right">
+                        <NumberInput
+                          className={`input w-24 text-right ${
+                            err ? 'border-rose-500 bg-rose-50 text-rose-700' : ''
+                          }`}
+                          value={t[c]}
+                          onChange={(n) => updateTransferencia88(t.id, c, n)}
+                          title={err || undefined}
+                        />
+                      </td>
+                    );
+                  })}
                   <td className="td text-right">
                     <NumberInput
                       className="input w-24 text-right"
@@ -157,6 +189,25 @@ export default function AnexoE({ results, config, presupuesto }) {
         </div>
       )}
 
+      {/* Errores de coherencia presupuestaria (codificado ≥ devengado ≥ pagado) */}
+      {erroresCoherencia.length > 0 && (
+        <div className="mt-3 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800">
+          <div className="font-semibold">
+            Errores de coherencia en el ciclo presupuestario ({erroresCoherencia.length})
+          </div>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">
+            {erroresCoherencia.map((m, i) => (
+              <li key={i}>{m}</li>
+            ))}
+          </ul>
+          <p className="mt-1.5 text-xs">
+            Regla presupuestaria en todo el ciclo: <strong>codificado ≥ devengado ≥ pagado</strong>.
+            No se puede devengar más de lo codificado ni pagar más de lo devengado. Corrija los
+            valores resaltados en rojo.
+          </p>
+        </div>
+      )}
+
       {/* Validación de consistencia con la cédula presupuestaria (Grupo 88) */}
       {transferencias88.length > 0 && (
         <div
@@ -194,17 +245,15 @@ export default function AnexoE({ results, config, presupuesto }) {
           </div>
           {!results.consistente88 && (
             <p className="mt-2 text-sm text-rose-700">
-              El detalle del Anexo E supera el Grupo 88 de la cédula
-              {results.exceso88.codificado > 0
-                ? ` en ${fmtUSD(results.exceso88.codificado)} (codificado)`
-                : ''}
-              {results.exceso88.devengado > 0
-                ? `${results.exceso88.codificado > 0 ? ' y' : ' en'} ${fmtUSD(
-                    results.exceso88.devengado
-                  )} (devengado)`
-                : ''}
+              El detalle del Anexo E supera el Grupo 88 de la cédula en:{' '}
+              {(results.fasesExceso || []).map((f, i) => (
+                <span key={f}>
+                  {i > 0 ? ', ' : ''}
+                  {ETIQ_FASE[f]} ({fmtUSD(results.exceso88[f])})
+                </span>
+              ))}
               . La desagregación por entidad receptora no puede ser mayor a lo reportado en la
-              cédula presupuestaria; ajuste los montos.
+              cédula presupuestaria en ninguna fase del ciclo; ajuste los montos.
             </p>
           )}
         </div>

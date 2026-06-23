@@ -14,7 +14,7 @@ import { fmtUSD, fmtPct, fmtFecha } from './formato.js';
 
 // xlsx-js-style es CommonJS: tomar el módulo por defecto (interop Node/Vite).
 const XLSX = XLSXmod.default ?? XLSXmod;
-import { CORTES } from '../constants/cortes.js';
+import { CORTES, cargoEjecutivo } from '../constants/cortes.js';
 
 // Color azul institucional usado en encabezados de tabla (sólo color, no marca).
 const AZUL_HEX = '2E3192';
@@ -31,22 +31,35 @@ const CERT_ART18 =
   'En calidad de máxima autoridad financiera del Gobierno Autónomo Descentralizado y de máxima autoridad financiera de la entidad receptora, declaramos y certificamos el monto efectivamente devengado por la entidad receptora con cargo a los recursos transferidos del Grupo 88, así como su aplicación en proyectos de inversión o en la adquisición, mantenimiento, reposición o mejora de bienes y activos de capital.';
 
 // --- Firmas de responsabilidad (lista común a PDF/HTML/Excel) -----------------
-function listaFirmas(firmas = {}, results) {
+function listaFirmas(firmas = {}, results, config = {}) {
   const arr = [
-    { titulo: 'Máxima Autoridad Financiera del GAD', base: 'Art. 6 Acuerdo MEF', f: firmas.financiera },
-    { titulo: 'Máxima Autoridad Ejecutiva del GAD', base: 'Art. 198.3 lit. d) COOTAD', f: firmas.ejecutiva },
+    {
+      titulo: 'Máxima Autoridad Financiera del GAD',
+      base: 'Art. 6 Acuerdo MEF',
+      f: firmas.financiera,
+      cargo: firmas.financiera?.cargo || '',
+    },
+    {
+      titulo: 'Máxima Autoridad Ejecutiva del GAD',
+      base: 'Art. 198.3 lit. d) COOTAD',
+      f: firmas.ejecutiva,
+      // El cargo se deriva del tipo de GAD y del género (Alcalde/Alcaldesa o
+      // Prefecto/Prefecta).
+      cargo: cargoEjecutivo(config.tipo, firmas.ejecutiva?.genero),
+    },
   ];
   if (results.tieneGrupo88)
     arr.push({
       titulo: 'Máx. Autoridad Financiera — Entidad Receptora',
       base: 'Art. 18 Acuerdo MEF',
       f: firmas.receptora88,
+      cargo: firmas.receptora88?.cargo || '',
     });
   return arr.map((x) => ({
     titulo: x.titulo,
     base: x.base,
     nombre: x.f?.nombre || '',
-    cargo: x.f?.cargo || '',
+    cargo: x.cargo,
     entidad: x.f?.entidad || '',
   }));
 }
@@ -243,8 +256,8 @@ function bloqueTabla(titulo, articulo, { head, body, colFmt }) {
   return rows;
 }
 
-function bloqueFirmas(firmas, r, start) {
-  const arr = listaFirmas(firmas, r);
+function bloqueFirmas(firmas, r, start, config) {
+  const arr = listaFirmas(firmas, r, config);
   const filas = [
     [celda('Certificación y Firmas de Responsabilidad', ST.seccion)],
     [celda('Art. 198.3 lit. d) COOTAD · Art. 6 y 18 Acuerdo MEF-MEF-2026-0012-A', ST.sub)],
@@ -304,7 +317,7 @@ function construirHoja({ results: r, config, sigadProyectos = [], transferencias
     add('Anexo E — Transferencias de Capital (Grupo 88)', 'Art. 17-18 Acuerdo MEF', datosE(r, transferencias88));
 
   if (!soloAnexo || soloAnexo === 'FIRMAS') {
-    const { filas, merges: m } = bloqueFirmas(firmas, r, rows.length);
+    const { filas, merges: m } = bloqueFirmas(firmas, r, rows.length, config);
     filas.forEach((x) => rows.push(x));
     merges.push(...m);
   }
@@ -452,7 +465,7 @@ export async function exportarPDF({
   }
 
   // Certificación y firmas de responsabilidad (en su propia página).
-  const firmasArr = listaFirmas(firmas, r);
+  const firmasArr = listaFirmas(firmas, r, config);
   doc.addPage();
   y = 50;
   doc.setFont('helvetica', 'bold');
@@ -500,7 +513,6 @@ export async function exportarPDF({
     doc.setPage(i);
     doc.setFontSize(7.5);
     doc.setTextColor(150);
-    doc.text('Simulador RAMP — herramienta de apoyo referencial, no reemplaza la verificación oficial del MEF', 40, H - 16);
     doc.text(`Página ${i} de ${total}`, W - 90, H - 16);
   }
 
@@ -525,7 +537,7 @@ export function exportarHTMLImprimible(payload) {
   const { results: r, config, sigadProyectos = [], transferencias88 = [], firmas = {} } = payload;
   const fc = r.faseClave;
 
-  const firmasHTML = listaFirmas(firmas, r)
+  const firmasHTML = listaFirmas(firmas, r, config)
     .map(
       (s) => `<div class="firma">
         <div class="linea"></div>
@@ -590,7 +602,6 @@ export function exportarHTMLImprimible(payload) {
   <p class="clausula">${CERT_ART6}</p>
   ${r.tieneGrupo88 ? `<p class="clausula">${CERT_ART18}</p>` : ''}
   <div class="firmas">${firmasHTML}</div>
-  <div class="foot">Simulador RAMP. Herramienta de apoyo referencial; no reemplaza la verificación oficial del MEF ni la información de los sistemas e-SIGEF / SIGAD.</div>
   <p class="noprint" style="margin-top:18px;color:#64748b;font-size:11px;">Use Ctrl/Cmd + P para imprimir o guardar como PDF si el diálogo no se abre automáticamente.</p>
   </body></html>`;
 

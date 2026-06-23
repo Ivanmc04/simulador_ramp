@@ -29,7 +29,9 @@ const CERT88_VACIO = false;
 //  · receptora88→ máx. autoridad financiera de la entidad receptora (Art. 18, Grupo 88).
 const FIRMAS_VACIO = {
   financiera: { nombre: '', cargo: 'Director/a Financiero/a' },
-  ejecutiva: { nombre: '', cargo: 'Alcalde / Prefecto' },
+  // El cargo de la autoridad ejecutiva se deriva del tipo de GAD y del género
+  // (Alcalde/Alcaldesa o Prefecto/Prefecta), por eso no se fija aquí.
+  ejecutiva: { nombre: '', genero: 'M' },
   receptora88: { nombre: '', cargo: 'Máx. Autoridad Financiera (entidad receptora)', entidad: '' },
 };
 

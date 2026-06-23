@@ -54,6 +54,17 @@ export const TIPOS_GAD = [
   { id: 'MUNICIPAL', label: 'Municipal' },
 ];
 
+// Título de la máxima autoridad ejecutiva según el tipo de GAD y el género de la
+// autoridad: municipal → Alcalde/Alcaldesa; provincial → Prefecto/Prefecta.
+const CARGO_EJECUTIVO = {
+  MUNICIPAL: { M: 'Alcalde', F: 'Alcaldesa' },
+  PROVINCIAL: { M: 'Prefecto', F: 'Prefecta' },
+};
+export function cargoEjecutivo(tipo, genero = 'M') {
+  const porTipo = CARGO_EJECUTIVO[tipo] || CARGO_EJECUTIVO.MUNICIPAL;
+  return porTipo[genero === 'F' ? 'F' : 'M'];
+}
+
 /** Días entre dos fechas ISO (b - a) en días enteros. */
 export function diasEntre(aISO, bISO) {
   const a = new Date(aISO);

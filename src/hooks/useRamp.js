@@ -211,12 +211,15 @@ export function useRamp({
     const grupo88Desg = cero();
     transferencias88.forEach((t) => sumarEn(grupo88Desg, t));
     const hayDesg88 = transferencias88.length > 0;
-    const exceso88 = {
-      codificado: Math.max(0, grupo88Desg.codificado - grupo88.codificado),
-      devengado: Math.max(0, grupo88Desg.devengado - grupo88.devengado),
-    };
-    const consistente88 =
-      !hayDesg88 || (exceso88.codificado <= 0.005 && exceso88.devengado <= 0.005);
+    // La consistencia se controla en TODO el ciclo presupuestario: el desagregado
+    // del Anexo E no puede superar el Grupo 88 de la cédula en ninguna fase
+    // (inicial, reformas, codificado, devengado, pagado).
+    const exceso88 = cero();
+    FASES_COL.forEach((f) => {
+      exceso88[f] = Math.max(0, (grupo88Desg[f] || 0) - (grupo88[f] || 0));
+    });
+    const fasesExceso = FASES_COL.filter((f) => exceso88[f] > 0.005);
+    const consistente88 = !hayDesg88 || fasesExceso.length === 0;
 
     const grupo88Computable = !tieneGrupo88 || cert88Completa;
 
@@ -428,6 +431,7 @@ export function useRamp({
       grupo88Computable,
       grupo88Desg,
       exceso88,
+      fasesExceso,
       consistente88,
       hayDesg88,
       sigad,

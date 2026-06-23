@@ -455,7 +455,11 @@ export async function exportarPDF({
   ]);
   if (sigadProyectos.length)
     seccion('Anexo D — Consistencia con SIGAD', datosD(r, sigadProyectos), [
-      `Consistencia (Art. 16): ${r.sigad.valido ? 'CONSISTENTE' : 'EXCESO de ' + fmtUSD(r.sigad.exceso)}`,
+      `Consistencia con la cédula (Art. 16): ${
+        r.sigad.valido
+          ? 'CONSISTENTE'
+          : 'INCONSISTENTE — exceso en ' + (r.sigad.fasesExceso || []).join(', ')
+      }.`,
     ]);
   if (r.tieneGrupo88) {
     seccion('Anexo E — Transferencias de Capital (Grupo 88)', datosE(r, transferencias88), [

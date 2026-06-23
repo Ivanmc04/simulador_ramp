@@ -175,16 +175,33 @@ export function useRamp({
       totalSIGAD.pagado += Number(pr.pagado) || 0;
     });
     const hayDatosSIGAD = sigadProyectos.length > 0;
-    const excesoSIGAD = Math.max(0, naturaleza7.devengado - totalSIGAD.devengado);
+    // Art. 16: el gasto computable de naturaleza 7 (de la cédula) no puede exceder
+    // el monto agregado de proyectos SIGAD. Se controla en TODO el ciclo con datos
+    // SIGAD (codificado, devengado, pagado), no solo en el devengado.
+    const FASES_SIGAD = ['codificado', 'devengado', 'pagado'];
+    const excesoPorFase = {};
+    FASES_SIGAD.forEach((f) => {
+      excesoPorFase[f] = Math.max(0, (naturaleza7[f] || 0) - (totalSIGAD[f] || 0));
+    });
+    const fasesExcesoSIGAD = FASES_SIGAD.filter((f) => excesoPorFase[f] > 0.005);
     const sigad = {
       totalSIGAD,
+      naturaleza7: {
+        codificado: naturaleza7.codificado,
+        devengado: naturaleza7.devengado,
+        pagado: naturaleza7.pagado,
+      },
       naturaleza7Dev: naturaleza7.devengado,
       hayDatos: hayDatosSIGAD,
-      exceso: excesoSIGAD,
-      valido: !hayDatosSIGAD || excesoSIGAD <= 0,
+      excesoPorFase,
+      fasesExceso: fasesExcesoSIGAD,
+      exceso: excesoPorFase.devengado,
+      valido: !hayDatosSIGAD || fasesExcesoSIGAD.length === 0,
       mensaje:
-        hayDatosSIGAD && excesoSIGAD > 0
-          ? `El gasto computable de naturaleza 7 supera en ${excesoSIGAD} el total de proyectos SIGAD (Art. 16 Acuerdo MEF-MEF-2026-0012-A).`
+        hayDatosSIGAD && fasesExcesoSIGAD.length > 0
+          ? `El gasto computable de naturaleza 7 supera el total de proyectos SIGAD en: ${fasesExcesoSIGAD.join(
+              ', '
+            )} (Art. 16 Acuerdo MEF-MEF-2026-0012-A).`
           : null,
     };
 
@@ -293,8 +310,9 @@ export function useRamp({
         id: 'inconsistenciaSIGAD',
         severidad: 'error',
         titulo: 'Inconsistencia con proyectos SIGAD',
-        mensaje:
-          'El gasto computable de naturaleza 7 (grupos 73+75+77) supera el monto de proyectos registrados en SIGAD. Art. 16 Acuerdo MEF-MEF-2026-0012-A.',
+        mensaje: `El gasto computable de naturaleza 7 (grupos 73+75+77) de la cédula supera el monto de proyectos registrados en SIGAD en: ${sigad.fasesExceso.join(
+          ', '
+        )} (Art. 16 Acuerdo MEF-MEF-2026-0012-A).`,
         accion: 'Revisar el Anexo D',
       });
     }

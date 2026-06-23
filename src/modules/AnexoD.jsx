@@ -186,49 +186,67 @@ export default function AnexoD({ results, config, presupuesto }) {
             {s.valido ? 'CONSISTENTE' : 'INCONSISTENTE'}
           </Badge>
         </div>
-        <div className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
-          <div>
-            <div className="text-xs text-slate-500">Gasto computable naturaleza 7 (dev.)</div>
-            <div className="font-semibold">{fmtUSD(s.naturaleza7Dev)}</div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500">Total proyectos SIGAD (dev.)</div>
-            <div className="font-semibold">{fmtUSD(s.totalSIGAD.devengado)}</div>
-          </div>
-          <div>
-            <div className="text-xs text-slate-500">Exceso</div>
-            <div className={`font-semibold ${s.exceso > 0 ? 'text-rose-700' : ''}`}>
-              {fmtUSD(s.exceso)}
-            </div>
-          </div>
+        {/* Comparación en todo el ciclo presupuestario (Art. 16) */}
+        <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+          <table className="min-w-full text-sm">
+            <thead className="bg-slate-50 text-xs text-slate-500">
+              <tr>
+                <th className="th text-left">Fase</th>
+                <th className="th text-right">Naturaleza 7 (cédula)</th>
+                <th className="th text-right">Proyectos SIGAD</th>
+                <th className="th text-right">Exceso</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {['codificado', 'devengado', 'pagado'].map((f) => {
+                const ex = s.excesoPorFase?.[f] || 0;
+                return (
+                  <tr key={f}>
+                    <td className="td capitalize">{f}</td>
+                    <td className="td text-right">{fmtUSD(s.naturaleza7?.[f] || 0)}</td>
+                    <td className="td text-right">{fmtUSD(s.totalSIGAD[f] || 0)}</td>
+                    <td
+                      className={`td text-right ${ex > 0.005 ? 'font-semibold text-rose-700' : 'text-slate-400'}`}
+                    >
+                      {fmtUSD(ex)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
         {s.valido ? (
           s.hayDatos && (
             <p className="mt-2 text-xs text-emerald-700">
-              El gasto computable de naturaleza 7 ({fmtUSD(s.naturaleza7Dev)}) no supera el total
-              devengado de los proyectos SIGAD ({fmtUSD(s.totalSIGAD.devengado)}). Cumple el Art. 16.
+              El gasto computable de naturaleza 7 (grupos 73, 75 y 77) de la cédula no supera el
+              total de proyectos SIGAD en ninguna fase del ciclo. Cumple el Art. 16.
             </p>
           )
         ) : (
           <div className="mt-2 space-y-1.5 text-sm text-rose-700">
             <p>
               <strong>¿Qué significa?</strong> El gasto de inversión de naturaleza 7 (grupos 73, 75 y
-              77) de la cédula supera en <strong>{fmtUSD(s.exceso)}</strong> el total devengado de los
-              proyectos registrados aquí. El Art. 16 exige que ese gasto no exceda el monto agregado
-              de los proyectos de inversión en SIGAD.
+              77) de la cédula supera el monto agregado de los proyectos SIGAD en:{' '}
+              <strong>
+                {(s.fasesExceso || [])
+                  .map((f) => `${f} (${fmtUSD(s.excesoPorFase[f])})`)
+                  .join(', ')}
+              </strong>
+              . El Art. 16 exige que ese gasto no exceda los proyectos de inversión en SIGAD en
+              ninguna fase del ciclo presupuestario.
             </p>
             {s.totalSIGAD.devengado === 0 ? (
               <p>
                 <strong>Por qué cambió al agregar un proyecto:</strong> la(s) fila(s) recién
                 agregada(s) aún no tienen montos, por lo que el total SIGAD es $0,00. Complete el{' '}
-                <em>codificado</em> y el <em>devengado</em> de cada proyecto hasta que la suma alcance
-                al menos {fmtUSD(s.naturaleza7Dev)}.
+                <em>codificado</em>, <em>devengado</em> y <em>pagado</em> de cada proyecto.
               </p>
             ) : (
               <p>
                 <strong>Cómo resolverlo:</strong> registre los proyectos de inversión faltantes o
-                ajuste sus montos para que el total devengado de SIGAD sea igual o mayor a{' '}
-                {fmtUSD(s.naturaleza7Dev)}.
+                ajuste sus montos para que el total de SIGAD sea igual o mayor al gasto de naturaleza
+                7 de la cédula en cada fase.
               </p>
             )}
           </div>

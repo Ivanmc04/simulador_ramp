@@ -48,6 +48,8 @@ export default function AnexoE({ results, config, presupuesto }) {
       return 'El devengado no puede superar el codificado.';
     if (c === 'pagado' && (t.pagado || 0) > (t.devengado || 0) + 0.005)
       return 'El pagado no puede superar el devengado.';
+    if (c === 'devengadoReceptora' && (t.devengadoReceptora || 0) > (t.devengado || 0) + 0.005)
+      return 'El devengado de la entidad receptora no puede superar lo transferido por el GAD (devengado).';
     return null;
   };
   const erroresCoherencia = transferencias88.flatMap((t) => {
@@ -57,6 +59,8 @@ export default function AnexoE({ results, config, presupuesto }) {
       e.push(`${id}: el devengado supera el codificado.`);
     if ((t.pagado || 0) > (t.devengado || 0) + 0.005)
       e.push(`${id}: el pagado supera el devengado.`);
+    if ((t.devengadoReceptora || 0) > (t.devengado || 0) + 0.005)
+      e.push(`${id}: el devengado de la entidad receptora supera lo transferido por el GAD.`);
     return e;
   });
   const ETIQ_FASE = {
@@ -150,12 +154,22 @@ export default function AnexoE({ results, config, presupuesto }) {
                     );
                   })}
                   <td className="td text-right">
-                    <NumberInput
-                      className="input w-24 text-right"
-                      value={t.devengadoReceptora}
-                      onChange={(n) => updateTransferencia88(t.id, 'devengadoReceptora', n)}
-                      title="Monto efectivamente devengado por la entidad receptora con cargo a los recursos transferidos (Art. 18)"
-                    />
+                    {(() => {
+                      const errRec = errorCeldaE(t, 'devengadoReceptora');
+                      return (
+                        <NumberInput
+                          className={`input w-24 text-right ${
+                            errRec ? 'border-rose-500 bg-rose-50 text-rose-700' : ''
+                          }`}
+                          value={t.devengadoReceptora}
+                          onChange={(n) => updateTransferencia88(t.id, 'devengadoReceptora', n)}
+                          title={
+                            errRec ||
+                            'Monto efectivamente devengado por la entidad receptora con cargo a los recursos transferidos (Art. 18)'
+                          }
+                        />
+                      );
+                    })()}
                   </td>
                   <td className="td">
                     <select

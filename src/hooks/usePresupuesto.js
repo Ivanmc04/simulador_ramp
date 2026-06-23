@@ -134,12 +134,15 @@ export function usePresupuesto() {
           codificado: 0,
           devengado: 0,
           pagado: 0,
+          // Art. 18: contenido de la certificación adicional obligatoria.
+          devengadoReceptora: 0, // monto devengado por la entidad receptora
+          aplicacion: '', // aplicación de los recursos transferidos
         },
       ]),
     []
   );
   const updateTransferencia88 = useCallback((id, campo, valor) => {
-    const textos = ['itemPresupuestario', 'entidadReceptora', 'finalidad'];
+    const textos = ['itemPresupuestario', 'entidadReceptora', 'finalidad', 'aplicacion'];
     setTransferencias88((prev) =>
       prev.map((t) =>
         t.id === id

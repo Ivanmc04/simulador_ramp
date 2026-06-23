@@ -193,9 +193,16 @@ export function useRamp({
     //  Si la certificación no está completa, el Grupo 88 NO se computa.
     // -----------------------------------------------------------------------
     const tieneGrupo88 = grupo88.devengado !== 0 || grupo88.codificado !== 0;
-    // Art. 18: una sola certificación; válida sólo si reúne la totalidad de las
-    // especificaciones. Si no es válida, el Grupo 88 no se computa.
-    const cert88Completa = !!cert88;
+    // Art. 18: la certificación adicional sólo es válida si reúne la TOTALIDAD de
+    // las especificaciones. Aquí se exige, además de la atestación suscrita
+    // (cert88), que el Anexo E desagregue las transferencias y que en cada una
+    // conste la APLICACIÓN de los recursos transferidos (proyectos de inversión o
+    // adquisición/mantenimiento/reposición/mejora de bienes y activos de capital).
+    // Sin esas especificaciones la certificación no se considera válida y, en
+    // consecuencia, el Grupo 88 no se computa.
+    const cert88Datos =
+      transferencias88.length > 0 && transferencias88.every((t) => !!t.aplicacion);
+    const cert88Completa = !!cert88 && cert88Datos;
     const grupo88Computable = !tieneGrupo88 || cert88Completa;
 
     // -----------------------------------------------------------------------
@@ -275,13 +282,15 @@ export function useRamp({
     }
 
     if (tieneGrupo88 && !cert88Completa) {
+      const faltaDatos = !cert88Datos;
       alertas.push({
         id: 'grupo88SinCertificacion',
         severidad: 'advertencia',
         titulo: 'Grupo 88 sin certificación válida',
-        mensaje:
-          'Se registran transferencias de capital (Grupo 88) pero la certificación única del Art. 18 no consta como válida. Mientras no reúna la totalidad de las especificaciones, el Grupo 88 NO se computa (Art. 18 Acuerdo MEF).',
-        accion: 'Confirmar la certificación única en el Anexo E',
+        mensaje: faltaDatos
+          ? 'Se registran transferencias de capital (Grupo 88) pero el Anexo E aún no especifica, por cada entidad receptora, la APLICACIÓN de los recursos transferidos que exige la certificación del Art. 18. Mientras falte esa especificación, la certificación no es válida y el Grupo 88 NO se computa.'
+          : 'Se registran transferencias de capital (Grupo 88) pero la certificación adicional del Art. 18 no consta como suscrita/válida. Mientras no reúna la totalidad de las especificaciones, el Grupo 88 NO se computa (Art. 18 Acuerdo MEF).',
+        accion: 'Completar la certificación del Art. 18 en el Anexo E',
       });
     }
 
@@ -389,6 +398,7 @@ export function useRamp({
       grupo88,
       tieneGrupo88,
       cert88Completa,
+      cert88Datos,
       grupo88Computable,
       sigad,
       indicadores,

@@ -11,6 +11,15 @@ const REQUISITOS_CERT = [
   'Especifica su aplicación en proyectos de inversión o en adquisición, mantenimiento, reposición o mejora de bienes y activos de capital.',
 ];
 
+// Aplicaciones admitidas por el Art. 18 para los recursos transferidos.
+const APLICACIONES = [
+  'Proyectos de inversión',
+  'Adquisición de bienes y activos de capital',
+  'Mantenimiento de bienes y activos de capital',
+  'Reposición de bienes y activos de capital',
+  'Mejora de bienes y activos de capital',
+];
+
 const TXT = ['itemPresupuestario', 'entidadReceptora', 'finalidad'];
 
 // Anexo E — Desagregación de Transferencias o Donaciones de Capital (Grupo 88).
@@ -25,6 +34,12 @@ export default function AnexoE({ results, config, presupuesto }) {
     cert88,
     toggleCert88,
   } = presupuesto;
+
+  const totalDevengadoReceptora = transferencias88.reduce(
+    (s, t) => s + (t.devengadoReceptora || 0),
+    0
+  );
+  const sinAplicacion = transferencias88.filter((t) => !t.aplicacion).length;
 
   if (!results.tieneGrupo88)
     return (
@@ -76,6 +91,8 @@ export default function AnexoE({ results, config, presupuesto }) {
                 <th className="th text-right">Codificado</th>
                 <th className="th text-right">Devengado</th>
                 <th className="th text-right">Pagado</th>
+                <th className="th text-right">Devengado receptora<div className="text-[9px] font-normal normal-case text-slate-400">Art. 18</div></th>
+                <th className="th">Aplicación de los recursos<div className="text-[9px] font-normal normal-case text-slate-400">Art. 18</div></th>
                 <th className="th"></th>
               </tr>
             </thead>
@@ -100,6 +117,31 @@ export default function AnexoE({ results, config, presupuesto }) {
                       />
                     </td>
                   ))}
+                  <td className="td text-right">
+                    <NumberInput
+                      className="input w-24 text-right"
+                      value={t.devengadoReceptora}
+                      onChange={(n) => updateTransferencia88(t.id, 'devengadoReceptora', n)}
+                      title="Monto efectivamente devengado por la entidad receptora con cargo a los recursos transferidos (Art. 18)"
+                    />
+                  </td>
+                  <td className="td">
+                    <select
+                      className={`input w-48 ${
+                        !t.aplicacion ? 'border-amber-400 bg-amber-50 text-amber-800' : ''
+                      }`}
+                      value={t.aplicacion}
+                      onChange={(e) => updateTransferencia88(t.id, 'aplicacion', e.target.value)}
+                      title="Aplicación de los recursos transferidos (Art. 18)"
+                    >
+                      <option value="">— Especificar (Art. 18) —</option>
+                      {APLICACIONES.map((a) => (
+                        <option key={a} value={a}>
+                          {a}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
                   <td className="td">
                     <button
                       className="btn-ghost text-rose-600"
@@ -138,6 +180,35 @@ export default function AnexoE({ results, config, presupuesto }) {
             </li>
           ))}
         </ul>
+
+        {/* Verificación de que el formato porta el contenido del Art. 18 */}
+        <div
+          className={`mt-3 rounded-lg border p-3 text-sm ${
+            results.cert88Datos
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-amber-300 bg-amber-50 text-amber-800'
+          }`}
+        >
+          {results.cert88Datos ? (
+            <span>
+              ✓ Cada transferencia especifica la <strong>aplicación</strong> de los recursos. El
+              Anexo E porta el contenido exigido por el Art. 18; total devengado por las entidades
+              receptoras: <strong>{fmtUSD(totalDevengadoReceptora)}</strong>.
+            </span>
+          ) : transferencias88.length === 0 ? (
+            <span>
+              ⚠ Aún no se desagregan las transferencias del Grupo 88. Agréguelas y especifique en
+              cada una la <strong>aplicación de los recursos</strong> (Art. 18); de lo contrario la
+              certificación no es válida y el Grupo 88 no se computa.
+            </span>
+          ) : (
+            <span>
+              ⚠ Falta especificar la <strong>aplicación de los recursos</strong> (Art. 18) en{' '}
+              {sinAplicacion} transferencia(s). Sin esa especificación la certificación no es válida
+              y el Grupo 88 no se computa, aunque marque la casilla.
+            </span>
+          )}
+        </div>
 
         <label
           className={`mt-3 flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm ${

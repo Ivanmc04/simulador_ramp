@@ -24,6 +24,12 @@ const FASES = ['inicial', 'reformas', 'codificado', 'devengado', 'pagado'];
 const fila5 = (v) => FASES.map((f) => v[f] || 0);
 const fila5USD = (v) => FASES.map((f) => fmtUSD(v[f] || 0));
 
+// Cláusulas de certificación que deben constar en el formato (parte del anexo).
+const CERT_ART6 =
+  'Certificación (Art. 6): las autoridades que suscriben certifican, bajo su responsabilidad, la integridad, consistencia y veracidad de la información consignada en los presentes anexos, consistente con las cédulas presupuestarias y los sistemas oficiales del GAD.';
+const CERT_ART18 =
+  'Certificación adicional obligatoria (Art. 18): la máxima autoridad financiera del GAD y la de la entidad receptora certifican el monto efectivamente devengado por la entidad receptora con cargo a los recursos transferidos y su aplicación en proyectos de inversión o en adquisición, mantenimiento, reposición o mejora de bienes y activos de capital. Las certificaciones que no incluyan la totalidad de las especificaciones no son válidas ni se computan.';
+
 // --- Firmas de responsabilidad (lista común a PDF/HTML/Excel) -----------------
 function listaFirmas(firmas = {}, results) {
   const arr = [
@@ -111,8 +117,19 @@ function datosD(r, sigadProyectos) {
 
 function datosE(r, transferencias88) {
   return {
-    head: ['Ítem', 'Entidad Receptora', 'Finalidad', 'Inicial', 'Reformas', 'Codificado', 'Devengado', 'Pagado'],
-    colFmt: ['text', 'text', 'text', 'usd', 'usd', 'usd', 'usd', 'usd'],
+    head: [
+      'Ítem',
+      'Entidad Receptora',
+      'Finalidad',
+      'Inicial',
+      'Reformas',
+      'Codificado',
+      'Devengado',
+      'Pagado',
+      'Devengado receptora (Art. 18)',
+      'Aplicación de los recursos (Art. 18)',
+    ],
+    colFmt: ['text', 'text', 'text', 'usd', 'usd', 'usd', 'usd', 'usd', 'usd', 'text'],
     body: transferencias88.map((t) => [
       t.itemPresupuestario,
       t.entidadReceptora,
@@ -122,6 +139,8 @@ function datosE(r, transferencias88) {
       t.codificado || 0,
       t.devengado || 0,
       t.pagado || 0,
+      t.devengadoReceptora || 0,
+      t.aplicacion || '',
     ]),
   };
 }
@@ -158,6 +177,7 @@ const ST = {
   totalNum: { font: { bold: true }, border: BORDES, alignment: { horizontal: 'right' }, fill: { patternType: 'solid', fgColor: { rgb: 'DDE0F6' } } },
   ok: { font: { bold: true, color: { rgb: '15803D' } } },
   bad: { font: { bold: true, color: { rgb: 'B91C1C' } } },
+  clausula: { font: { sz: 8.5, color: { rgb: '475569' } } },
   firmaNombre: { font: { bold: true, sz: 10 }, alignment: { horizontal: 'center' }, border: { top: { style: 'thin', color: { rgb: '475569' } } } },
   firmaCargo: { font: { sz: 9, color: { rgb: '475569' } }, alignment: { horizontal: 'center' } },
   firmaRol: { font: { sz: 8.5 }, alignment: { horizontal: 'center', wrapText: true } },
@@ -226,11 +246,12 @@ function bloqueTabla(titulo, articulo, { head, body, colFmt }) {
 function bloqueFirmas(firmas, r, start) {
   const arr = listaFirmas(firmas, r);
   const filas = [
-    [celda('Firmas de Responsabilidad', ST.seccion)],
+    [celda('Certificación y Firmas de Responsabilidad', ST.seccion)],
     [celda('Art. 198.3 lit. d) COOTAD · Art. 6 y 18 Acuerdo MEF-MEF-2026-0012-A', ST.sub)],
-    [],
-    [],
+    [celda(CERT_ART6, ST.clausula)],
   ];
+  if (r.tieneGrupo88) filas.push([celda(CERT_ART18, ST.clausula)]);
+  filas.push([], []);
   const baseRow = start + filas.length; // fila de nombres (absoluta)
   const nombres = [];
   const cargos = [];
@@ -265,7 +286,7 @@ function rowsToSheet(rows, cols, merges) {
   return ws;
 }
 
-const COLS_DOC = [{ wch: 14 }, { wch: 46 }, { wch: 16 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 16 }];
+const COLS_DOC = [{ wch: 14 }, { wch: 46 }, { wch: 16 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 18 }, { wch: 34 }];
 
 // Construye la hoja-documento (mismo orden y diseño que el PDF).
 function construirHoja({ results: r, config, sigadProyectos = [], transferencias88 = [], firmas = {}, soloAnexo = null }) {
@@ -407,8 +428,10 @@ export async function exportarPDF({
     ]);
   if (r.tieneGrupo88) {
     seccion('Anexo E — Transferencias de Capital (Grupo 88)', datosE(r, transferencias88), [
-      `Certificación única (Art. 18): ${cert88 ? 'VÁLIDA — reúne la totalidad de las especificaciones' : 'NO consta como válida'}.`,
-      'Suscrita por la máx. autoridad financiera del GAD y de la entidad receptora; consta el monto devengado y su aplicación a inversión, mantenimiento, reposición o mejora de activos de capital.',
+      `Certificación adicional (Art. 18): ${
+        r.cert88Completa ? 'VÁLIDA — reúne la totalidad de las especificaciones' : 'NO consta como válida'
+      }.`,
+      'Suscrita por la máx. autoridad financiera del GAD y de la entidad receptora; consta el monto devengado por la receptora y su aplicación a inversión, adquisición, mantenimiento, reposición o mejora de activos de capital.',
       `Grupo 88: ${r.grupo88Computable ? 'SE COMPUTA' : 'NO SE COMPUTA (certificación no válida)'}`,
     ]);
   }
@@ -422,10 +445,26 @@ export async function exportarPDF({
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(...AZUL_RGB);
-  doc.text('Firmas de Responsabilidad', 40, y + 16);
+  doc.text('Certificación y Firmas de Responsabilidad', 40, y + 16);
+  y += 28;
+
+  // Cláusulas de certificación (Art. 6 y, si aplica, Art. 18).
   doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(70);
+  const clausulas = r.tieneGrupo88 ? [CERT_ART6, CERT_ART18] : [CERT_ART6];
+  clausulas.forEach((cl) => {
+    const lineas = doc.splitTextToSize(cl, W - 80);
+    if (y > H - 90) {
+      doc.addPage();
+      y = 50;
+    }
+    doc.text(lineas, 40, y);
+    y += lineas.length * 10 + 4;
+  });
+
   doc.setTextColor(30);
-  y += 50;
+  y += 22;
   const colW = (W - 80) / firmasArr.length;
   firmasArr.forEach((s, i) => {
     const x = 40 + i * colW;
@@ -509,7 +548,8 @@ export function exportarHTMLImprimible(payload) {
     th,td{border:1px solid #cbd5e1;padding:4px 6px;text-align:left;} th{background:#2e3192;color:#fff;}
     td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;} tbody tr:nth-child(even){background:#f3f4fb;}
     .ok{color:#15803d;font-weight:700;} .bad{color:#b91c1c;font-weight:700;}
-    .firmas{display:flex;gap:24px;margin-top:48px;flex-wrap:wrap;}
+    .clausula{font-size:10px;color:#475569;max-width:100%;margin:6px 0;text-align:justify;}
+    .firmas{display:flex;gap:24px;margin-top:32px;flex-wrap:wrap;}
     .firma{flex:1;min-width:180px;text-align:center;} .firma .linea{border-top:1px solid #475569;margin-bottom:6px;}
     .firma .nombre{font-weight:700;font-size:11px;} .firma .cargo{font-size:10px;color:#475569;}
     .firma .rol{font-size:10px;margin-top:2px;} .firma .base{font-size:9px;color:#94a3b8;}
@@ -532,8 +572,10 @@ export function exportarHTMLImprimible(payload) {
     <div>Estado<b class="${fc.cumple ? 'ok' : 'bad'}">${fc.cumple ? 'CUMPLE' : 'NO CUMPLE'}</b></div>
   </div>
   ${secciones}
-  <h2>Firmas de Responsabilidad</h2>
+  <h2>Certificación y Firmas de Responsabilidad</h2>
   <div class="sub">Art. 198.3 lit. d) COOTAD · Art. 6 y 18 Acuerdo MEF-MEF-2026-0012-A</div>
+  <p class="clausula">${CERT_ART6}</p>
+  ${r.tieneGrupo88 ? `<p class="clausula">${CERT_ART18}</p>` : ''}
   <div class="firmas">${firmasHTML}</div>
   <div class="foot">Simulador RAMP. Herramienta de apoyo referencial; no reemplaza la verificación oficial del MEF ni la información de los sistemas e-SIGEF / SIGAD.</div>
   <p class="noprint" style="margin-top:18px;color:#64748b;font-size:11px;">Use Ctrl/Cmd + P para imprimir o guardar como PDF si el diálogo no se abre automáticamente.</p>

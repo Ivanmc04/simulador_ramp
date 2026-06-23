@@ -73,13 +73,14 @@ export default function Firmas({ presupuesto, results }) {
       {/* Cláusula de certificación exigida por el Art. 6 (parte del formato) */}
       <div className="mb-4 max-w-3xl rounded-lg border border-ramp-200 bg-ramp-50 p-4 text-sm text-slate-700">
         <div className="text-xs font-semibold uppercase tracking-wide text-ramp-700">
-          Certificación (Art. 6 Acuerdo MEF-MEF-2026-0012-A)
+          Declaración de certificación (Art. 6 Acuerdo MEF-MEF-2026-0012-A)
         </div>
         <p className="mt-1">
-          Las autoridades que suscriben certifican, bajo su responsabilidad, la{' '}
-          <strong>integridad, consistencia y veracidad</strong> de la información consignada en los
-          presentes anexos, la cual guarda consistencia con las cédulas presupuestarias y con los
-          sistemas oficiales del Gobierno Autónomo Descentralizado.
+          Las autoridades que suscriben, en ejercicio de nuestras competencias y bajo nuestra
+          responsabilidad, <strong>declaramos y certificamos</strong> que la información contenida
+          en el presente anexo es <strong>íntegra, consistente y veraz</strong>, y guarda
+          correspondencia con las cédulas presupuestarias y los registros de los sistemas
+          financieros institucionales del Gobierno Autónomo Descentralizado.
         </p>
       </div>
 

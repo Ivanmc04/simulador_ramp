@@ -203,6 +203,21 @@ export function useRamp({
     const cert88Datos =
       transferencias88.length > 0 && transferencias88.every((t) => !!t.aplicacion);
     const cert88Completa = !!cert88 && cert88Datos;
+
+    // Desagregado del Anexo E (lo reportado por entidad receptora) y validación
+    // de consistencia: el Grupo 88 desagregado NO puede superar el Grupo 88 de la
+    // cédula presupuestaria (datos cargados). Se controla por codificado y
+    // devengado.
+    const grupo88Desg = cero();
+    transferencias88.forEach((t) => sumarEn(grupo88Desg, t));
+    const hayDesg88 = transferencias88.length > 0;
+    const exceso88 = {
+      codificado: Math.max(0, grupo88Desg.codificado - grupo88.codificado),
+      devengado: Math.max(0, grupo88Desg.devengado - grupo88.devengado),
+    };
+    const consistente88 =
+      !hayDesg88 || (exceso88.codificado <= 0.005 && exceso88.devengado <= 0.005);
+
     const grupo88Computable = !tieneGrupo88 || cert88Completa;
 
     // -----------------------------------------------------------------------
@@ -291,6 +306,17 @@ export function useRamp({
           ? 'Se registran transferencias de capital (Grupo 88) pero el Anexo E aún no especifica, por cada entidad receptora, la APLICACIÓN de los recursos transferidos que exige la certificación del Art. 18. Mientras falte esa especificación, la certificación no es válida y el Grupo 88 NO se computa.'
           : 'Se registran transferencias de capital (Grupo 88) pero la certificación adicional del Art. 18 no consta como suscrita/válida. Mientras no reúna la totalidad de las especificaciones, el Grupo 88 NO se computa (Art. 18 Acuerdo MEF).',
         accion: 'Completar la certificación del Art. 18 en el Anexo E',
+      });
+    }
+
+    if (tieneGrupo88 && !consistente88) {
+      alertas.push({
+        id: 'grupo88Excede',
+        severidad: 'error',
+        titulo: 'Anexo E excede la cédula presupuestaria',
+        mensaje:
+          'La desagregación de transferencias del Grupo 88 (Anexo E) supera los montos del Grupo 88 registrados en la cédula presupuestaria. El detalle no puede ser mayor a lo reportado en la cédula.',
+        accion: 'Ajustar los montos del Anexo E',
       });
     }
 
@@ -400,6 +426,10 @@ export function useRamp({
       cert88Completa,
       cert88Datos,
       grupo88Computable,
+      grupo88Desg,
+      exceso88,
+      consistente88,
+      hayDesg88,
       sigad,
       indicadores,
       faseClave,

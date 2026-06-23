@@ -55,36 +55,34 @@ exportarPaqueteCompleto({ results, config, sigadProyectos: [], transferencias88:
 
 const archivo = fs.readdirSync(tmp).find((n) => n.endsWith('.xlsx'));
 const wb = XLSX.readFile(path.join(tmp, archivo), { cellStyles: true });
-const ws = wb.Sheets[wb.SheetNames[0]];
 
 let hayCOMAGA = false;
 let thAzul = false;
 let usdFmt = false;
 let numerico = false;
-for (const addr of Object.keys(ws)) {
-  if (addr[0] === '!') continue;
-  const c = ws[addr];
-  const val = String(c.v ?? '');
-  if (/COMAGA/i.test(val)) hayCOMAGA = true;
-  if (val === 'P. Inicial' && JSON.stringify(c.s || {}).toUpperCase().includes('2E3192')) thAzul = true;
-  if (c.z && String(c.z).includes('$')) usdFmt = true;
-  if (c.t === 'n' && c.v === 995000) numerico = true;
-}
-
-// Diagnóstico: estilo del encabezado 'P. Inicial'
-for (const addr of Object.keys(ws)) {
-  if (addr[0] === '!') continue;
-  if (String(ws[addr].v) === 'P. Inicial') {
-    console.log('DEBUG estilo P. Inicial:', JSON.stringify(ws[addr].s));
-    break;
+// Se recorren TODAS las hojas (un anexo por hoja).
+for (const nombre of wb.SheetNames) {
+  const ws = wb.Sheets[nombre];
+  for (const addr of Object.keys(ws)) {
+    if (addr[0] === '!') continue;
+    const c = ws[addr];
+    const val = String(c.v ?? '');
+    if (/COMAGA/i.test(val)) hayCOMAGA = true;
+    if (val === 'P. Inicial' && JSON.stringify(c.s || {}).toUpperCase().includes('2E3192')) thAzul = true;
+    if (c.z && String(c.z).includes('$')) usdFmt = true;
+    if (c.t === 'n' && c.v === 995000) numerico = true;
   }
 }
 
+// Un anexo por hoja + hoja de certificación/firmas.
+const hojasEsperadas = ['Anexo A', 'Anexo B', 'Anexo C', 'Certificación y Firmas'];
+const tieneHojas = hojasEsperadas.every((h) => wb.SheetNames.includes(h));
+
 let ok = true;
 const check = (n, cond) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${n}`); if (!cond) ok = false; };
-console.log('Archivo:', archivo, '| hoja:', wb.SheetNames.join(', '));
+console.log('Archivo:', archivo, '| hojas:', wb.SheetNames.join(', '));
 check('NO contiene la palabra COMAGA', !hayCOMAGA);
-check('Una sola hoja (documento estilo PDF)', wb.SheetNames.length === 1);
+check('Un anexo por hoja + hoja de firmas', tieneHojas);
 check('Encabezado de tabla con relleno azul 2E3192', thAzul);
 check('Importes con formato moneda ($)', usdFmt);
 check('Denominador almacenado como número (995000)', numerico);

@@ -24,11 +24,11 @@ const FASES = ['inicial', 'reformas', 'codificado', 'devengado', 'pagado'];
 const fila5 = (v) => FASES.map((f) => v[f] || 0);
 const fila5USD = (v) => FASES.map((f) => fmtUSD(v[f] || 0));
 
-// Cláusulas de certificación que deben constar en el formato (parte del anexo).
+// Declaraciones de certificación de las autoridades (parte del formato).
 const CERT_ART6 =
-  'Certificación (Art. 6): las autoridades que suscriben certifican, bajo su responsabilidad, la integridad, consistencia y veracidad de la información consignada en los presentes anexos, consistente con las cédulas presupuestarias y los sistemas oficiales del GAD.';
+  'Las autoridades que suscriben, en ejercicio de nuestras competencias y bajo nuestra responsabilidad, declaramos y certificamos que la información contenida en el presente anexo es íntegra, consistente y veraz, y guarda correspondencia con las cédulas presupuestarias y los registros de los sistemas financieros institucionales del Gobierno Autónomo Descentralizado.';
 const CERT_ART18 =
-  'Certificación adicional obligatoria (Art. 18): la máxima autoridad financiera del GAD y la de la entidad receptora certifican el monto efectivamente devengado por la entidad receptora con cargo a los recursos transferidos y su aplicación en proyectos de inversión o en adquisición, mantenimiento, reposición o mejora de bienes y activos de capital. Las certificaciones que no incluyan la totalidad de las especificaciones no son válidas ni se computan.';
+  'En calidad de máxima autoridad financiera del Gobierno Autónomo Descentralizado y de máxima autoridad financiera de la entidad receptora, declaramos y certificamos el monto efectivamente devengado por la entidad receptora con cargo a los recursos transferidos del Grupo 88, así como su aplicación en proyectos de inversión o en la adquisición, mantenimiento, reposición o mejora de bienes y activos de capital.';
 
 // --- Firmas de responsabilidad (lista común a PDF/HTML/Excel) -----------------
 function listaFirmas(firmas = {}, results) {
@@ -303,7 +303,7 @@ function construirHoja({ results: r, config, sigadProyectos = [], transferencias
   if ((!soloAnexo && r.tieneGrupo88) || soloAnexo === 'E')
     add('Anexo E — Transferencias de Capital (Grupo 88)', 'Art. 17-18 Acuerdo MEF', datosE(r, transferencias88));
 
-  if (!soloAnexo) {
+  if (!soloAnexo || soloAnexo === 'FIRMAS') {
     const { filas, merges: m } = bloqueFirmas(firmas, r, rows.length);
     filas.forEach((x) => rows.push(x));
     merges.push(...m);
@@ -330,11 +330,21 @@ export function exportarAnexo(letra, r, config, extra = {}) {
   XLSX.writeFile(wb, nombreArchivo(config, `_Anexo${letra}`));
 }
 
+// Paquete completo: un anexo por hoja (pestaña) + una hoja de certificación/firmas.
 export function exportarPaqueteCompleto(payload) {
+  const { results: r, config, sigadProyectos = [], transferencias88 = [], firmas = {} } = payload;
   const wb = XLSX.utils.book_new();
-  const ws = construirHoja(payload);
-  XLSX.utils.book_append_sheet(wb, ws, 'Anexo RAMP');
-  XLSX.writeFile(wb, nombreArchivo(payload.config, '_Completo'));
+  const hoja = (soloAnexo, nombre) => {
+    const ws = construirHoja({ results: r, config, sigadProyectos, transferencias88, firmas, soloAnexo });
+    XLSX.utils.book_append_sheet(wb, ws, nombre);
+  };
+  hoja('A', 'Anexo A');
+  hoja('B', 'Anexo B');
+  hoja('C', 'Anexo C');
+  if (sigadProyectos.length) hoja('D', 'Anexo D');
+  if (r.tieneGrupo88) hoja('E', 'Anexo E');
+  hoja('FIRMAS', 'Certificación y Firmas');
+  XLSX.writeFile(wb, nombreArchivo(config, '_Completo'));
 }
 
 // =============================================================================
@@ -384,8 +394,13 @@ export async function exportarPDF({
   doc.setTextColor(30);
 
   let y = 98;
-  const seccion = (titulo, datos, foot = []) => {
-    if (y > H - 130) {
+  // Cada anexo inicia en su propia página (nuevaPagina = true). El primero (A)
+  // continúa en la página de portada/encabezado.
+  const seccion = (titulo, datos, foot = [], nuevaPagina = true) => {
+    if (nuevaPagina) {
+      doc.addPage();
+      y = 50;
+    } else if (y > H - 130) {
       doc.addPage();
       y = 50;
     }
@@ -415,9 +430,12 @@ export async function exportarPDF({
     doc.setTextColor(30);
   };
 
-  seccion('Anexo A — Egresos No Financieros (denominador)', datosA(r), [
-    'Art. 198.1 COOTAD · Art. 7 Acuerdo MEF — [A] = Total egresos − exclusiones',
-  ]);
+  seccion(
+    'Anexo A — Egresos No Financieros (denominador)',
+    datosA(r),
+    ['Art. 198.1 COOTAD · Art. 7 Acuerdo MEF — [A] = Total egresos − exclusiones'],
+    false
+  );
   seccion('Anexo B — Detalle del Gasto Computable (numerador)', datosB(r), ['Art. 198.2 COOTAD · Art. 8 Acuerdo MEF']);
   seccion('Anexo C — Matriz de Seguimiento y Evaluación', datosC(r), [
     'Indicador (%) = (Gasto computable [B] / Egresos no financieros [A]) × 100 — Art. 10 Acuerdo MEF',
@@ -428,20 +446,15 @@ export async function exportarPDF({
     ]);
   if (r.tieneGrupo88) {
     seccion('Anexo E — Transferencias de Capital (Grupo 88)', datosE(r, transferencias88), [
-      `Certificación adicional (Art. 18): ${
-        r.cert88Completa ? 'VÁLIDA — reúne la totalidad de las especificaciones' : 'NO consta como válida'
-      }.`,
-      'Suscrita por la máx. autoridad financiera del GAD y de la entidad receptora; consta el monto devengado por la receptora y su aplicación a inversión, adquisición, mantenimiento, reposición o mejora de activos de capital.',
-      `Grupo 88: ${r.grupo88Computable ? 'SE COMPUTA' : 'NO SE COMPUTA (certificación no válida)'}`,
+      `Consistencia con la cédula (Grupo 88): ${r.consistente88 ? 'CONSISTENTE' : 'INCONSISTENTE'}.`,
+      `Grupo 88: ${r.grupo88Computable ? 'computado' : 'no computado'} en el indicador.`,
     ]);
   }
 
-  // Firmas de responsabilidad
+  // Certificación y firmas de responsabilidad (en su propia página).
   const firmasArr = listaFirmas(firmas, r);
-  if (y > H - 120) {
-    doc.addPage();
-    y = 50;
-  }
+  doc.addPage();
+  y = 50;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(...AZUL_RGB);

@@ -157,7 +157,60 @@ export default function AnexoE({ results, config, presupuesto }) {
         </div>
       )}
 
-      {/* Certificación única (Art. 18) */}
+      {/* Validación de consistencia con la cédula presupuestaria (Grupo 88) */}
+      {transferencias88.length > 0 && (
+        <div
+          className={`mt-4 rounded-lg border p-4 ${
+            results.consistente88
+              ? 'border-emerald-200 bg-emerald-50'
+              : 'border-rose-300 bg-rose-50'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-sm font-semibold">
+              Consistencia con la cédula presupuestaria (Grupo 88)
+            </span>
+            <Badge tono={results.consistente88 ? 'verde' : 'rojo'}>
+              {results.consistente88 ? 'CONSISTENTE' : 'INCONSISTENTE'}
+            </Badge>
+          </div>
+          <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+            <div>
+              <div className="text-xs text-slate-500">
+                Grupo 88 en la cédula (codificado / devengado)
+              </div>
+              <div className="font-semibold">
+                {fmtUSD(results.grupo88.codificado)} / {fmtUSD(results.grupo88.devengado)}
+              </div>
+            </div>
+            <div>
+              <div className="text-xs text-slate-500">
+                Anexo E desagregado (codificado / devengado)
+              </div>
+              <div className="font-semibold">
+                {fmtUSD(results.grupo88Desg.codificado)} / {fmtUSD(results.grupo88Desg.devengado)}
+              </div>
+            </div>
+          </div>
+          {!results.consistente88 && (
+            <p className="mt-2 text-sm text-rose-700">
+              El detalle del Anexo E supera el Grupo 88 de la cédula
+              {results.exceso88.codificado > 0
+                ? ` en ${fmtUSD(results.exceso88.codificado)} (codificado)`
+                : ''}
+              {results.exceso88.devengado > 0
+                ? `${results.exceso88.codificado > 0 ? ' y' : ' en'} ${fmtUSD(
+                    results.exceso88.devengado
+                  )} (devengado)`
+                : ''}
+              . La desagregación por entidad receptora no puede ser mayor a lo reportado en la
+              cédula presupuestaria; ajuste los montos.
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Certificación adicional (Art. 18) */}
       <div className="mt-4 card p-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-slate-700">
@@ -169,8 +222,8 @@ export default function AnexoE({ results, config, presupuesto }) {
         </div>
 
         <p className="text-sm text-slate-600">
-          El Art. 18 exige <strong>una sola certificación</strong> adicional, que para ser
-          válida debe reunir <strong>la totalidad</strong> de las siguientes especificaciones:
+          El Art. 18 exige una <strong>certificación adicional</strong> que debe contener las
+          siguientes especificaciones:
         </p>
         <ul className="mt-2 space-y-1">
           {REQUISITOS_CERT.map((r, i) => (
@@ -222,9 +275,9 @@ export default function AnexoE({ results, config, presupuesto }) {
             onChange={toggleCert88}
           />
           <span>
-            Declaro que la <strong>certificación única</strong> se adjunta debidamente
-            suscrita y reúne la totalidad de las especificaciones del Art. 18. (De lo
-            contrario no es válida y el Grupo 88 no se computa.)
+            Declaro que la <strong>certificación adicional</strong> del Art. 18 se encuentra
+            debidamente suscrita por ambas máximas autoridades financieras (GAD y entidad
+            receptora) y se adjunta al anexo.
           </span>
         </label>
 

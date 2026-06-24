@@ -161,6 +161,21 @@ export function useRamp({
       if (g === 88) sumarEn(grupo88, p);
     });
 
+    // El Anexo B debe listar SIEMPRE todos los grupos y subgrupos habilitados por
+    // el Art. 198.2 (formato oficial del Art. 8 Acuerdo MEF), aun con monto cero,
+    // para que el reporte considere explícitamente la totalidad de los rubros
+    // computables (no solo los que aparecen en la cédula cargada).
+    [73, 75, 77, 84, 88].forEach((g) => {
+      const cfg = GASTO_COMPUTABLE_198_2[g];
+      if (!grupos[g])
+        grupos[g] = { grupo: g, nombre: cfg?.nombre || `Grupo ${g}`, total: cero(), subgrupos: {} };
+      if (g === 73 && cfg?.subgruposHabilitados)
+        Object.entries(cfg.subgruposHabilitados).forEach(([sg, nombre]) => {
+          if (!grupos[g].subgrupos[sg])
+            grupos[g].subgrupos[sg] = { subgrupo: sg, nombre, total: cero() };
+        });
+    });
+
     const anexoB = { grupos, total: totalComputable };
 
     // -----------------------------------------------------------------------

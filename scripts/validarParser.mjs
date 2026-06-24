@@ -5,6 +5,7 @@ import XLSXmod from 'xlsx-js-style';
 import fs from 'node:fs';
 import { normalizarCodigo, clasificarPartida, esCodigoEgreso } from '../src/constants/clasificador.js';
 import { parsearHoja } from '../src/utils/parsearExcel.js';
+import { parsearTextoPDF } from '../src/utils/parsearPDF.js';
 const XLSX = XLSXmod.default ?? XLSXmod;
 
 let ok = true;
@@ -68,6 +69,26 @@ for (const c of casos) {
     const sumIni = res.partidas.reduce((s, p) => s + (p.inicial || 0), 0);
     check(`  ${c.f}: mapea la columna inicial/asignación (suma > 0)`, sumIni >= c.inicialMin);
   }
+}
+
+// ----- PDF e-SIGEF "por funciones": código concatenado largo (GAD Baños) -----
+console.log('\n===== PDF e-SIGEF "por funciones" (código largo) =====');
+{
+  // Código de 26 díg. que embebe el ítem 510105, pegado a la denominación.
+  const linea =
+    '11151010500000000000000001REMUNERACIONES UNIFICADAS 538,776.00 0.00 538,776.00 225,376.29 225,376.29 213,597.18 313,399.71 313,399.71';
+  const r = parsearTextoPDF([[linea]]);
+  const p = r.partidas[0];
+  check('PDF largo: reconoce la partida', r.partidas.length === 1);
+  check('PDF largo: extrae el ítem 51.01.05', !!p && p.codigo === '51.01.05');
+  check('PDF largo: inicial = 538.776,00', !!p && Math.abs(p.inicial - 538776) < 0.5);
+  check('PDF largo: devengado = 225.376,29', !!p && Math.abs(p.devengado - 225376.29) < 0.5);
+  // Reforma negativa separada por espacio ("- 4.115,00").
+  const r2 = parsearTextoPDF([
+    ['11157010200000000000000001 TASAS 90,000.00 - 4,115.00 85,885.00 0 64,590.15 0 0 21,294.85'],
+  ]);
+  const p2 = r2.partidas[0];
+  check('PDF reforma negativa: reformas = -4.115,00', !!p2 && Math.abs(p2.reformas + 4115) < 0.5);
 }
 
 console.log('\n' + (ok ? 'PARSER OK' : 'PARSER CON FALLAS'));

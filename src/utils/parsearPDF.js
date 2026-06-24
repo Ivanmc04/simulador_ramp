@@ -42,6 +42,19 @@ function cargarPdfjs() {
 
 // Token monetario (con separadores de miles/decimales, opcional signo o %).
 const esNumero = (t) => /\d/.test(t) && /^-?[\d.,]+%?$/.test(t);
+
+// Une un signo negativo separado por espacio con su monto ("- 4,115.00" →
+// "-4,115.00"); algunos PDF lo emiten como dos tokens y rompía la fila de montos.
+function unirSignos(tokens) {
+  const out = [];
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i] === '-' && i + 1 < tokens.length && esNumero(tokens[i + 1])) {
+      out.push('-' + tokens[i + 1]);
+      i++;
+    } else out.push(tokens[i]);
+  }
+  return out;
+}
 // ¿El token inicial parece un código? (separadores, con subítem de hasta 3
 // dígitos, o dígitos concatenados de 4 a 11).
 const esTokenCodigo = (t) =>
@@ -52,6 +65,18 @@ const esTokenCodigo = (t) =>
 // función/programa (naturaleza 1–4). Devuelve { codigo, resto } o null.
 function extraerCodigo(tokens) {
   if (!tokens.length) return null;
+  // e-SIGEF "por funciones": código concatenado largo (≥ 12 díg.) que embebe el
+  // ítem presupuestario (estructura + '510105' + relleno) y que PDF.js puede
+  // entregar pegado a la denominación, p. ej. '11151010500000000000000001REMUNERACIONES'.
+  // El ítem es la primera ventana de 6 dígitos que empieza en naturaleza 5–9.
+  const mLargo = tokens[0].match(/^(\d{12,})(\D.*)?$/);
+  if (mLargo) {
+    const item = (mLargo[1].match(/[5-9]\d{5}/) || [])[0];
+    const codigo = item ? normalizarCodigo(item) : '';
+    if (!codigo || !esCodigoEgreso(codigo)) return null;
+    const resto = mLargo[2] ? [mLargo[2], ...tokens.slice(1)] : tokens.slice(1);
+    return { codigo, resto };
+  }
   if (esTokenCodigo(tokens[0])) {
     const codigo = normalizarCodigo(tokens[0]);
     return esCodigoEgreso(codigo) ? { codigo, resto: tokens.slice(1) } : null;
@@ -156,7 +181,7 @@ export function parsearTextoPDF(paginas) {
       pend = null;
       continue;
     }
-    const tokens = linea.split(/\s+/).filter(Boolean);
+    const tokens = unirSignos(linea.split(/\s+/).filter(Boolean));
     if (!tokens.length) continue;
 
     const ext = extraerCodigo(tokens);

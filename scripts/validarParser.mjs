@@ -41,6 +41,10 @@ const casos = [
   { f: 'cédula de gastos a mayo 2026.xlsx', minPart: 130, modo: 'tabla', subtot: true },
   { f: 'cedula a mayo tiwintza.xls', minPart: 300, modo: 'reporte' },
   { f: 'Gastos Gualaquiza.xlsx', minPart: 900, modo: 'tabla', subtot: true },
+  // GADM Tena: columna "ASIGNACION" (= inicial) y dos columnas "NOMBRE"
+  // (producto e ítem). Las filas de subtotal tienen PARTIDA vacía (se descartan
+  // como "sin código"), por eso no aplica el aviso de la regla de hojas.
+  { f: 'Cédula - 2026-06-22 gastos.xls', minPart: 700, modo: 'tabla', inicialMin: 1 },
 ];
 console.log('\n===== Cédulas reales (Ejemplos/) =====');
 for (const c of casos) {
@@ -60,6 +64,10 @@ for (const c of casos) {
       `  ${c.f}: omite subtotales (regla solo-hojas)`,
       res.advertencias.some((a) => /subtotal/i.test(a))
     );
+  if (c.inicialMin != null) {
+    const sumIni = res.partidas.reduce((s, p) => s + (p.inicial || 0), 0);
+    check(`  ${c.f}: mapea la columna inicial/asignación (suma > 0)`, sumIni >= c.inicialMin);
+  }
 }
 
 console.log('\n' + (ok ? 'PARSER OK' : 'PARSER CON FALLAS'));

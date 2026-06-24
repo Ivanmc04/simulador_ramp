@@ -45,7 +45,9 @@ const COLUMNAS_ESPERADAS = {
     'nombre',
     'concepto',
   ],
-  inicial: ['asignacion inicial', 'presupuesto inicial', 'p. inicial', 'inicial', 'pi'],
+  // 'asignacion' a secas equivale al presupuesto inicial (p. ej. cédula GADM
+  // Tena: columna "ASIGNACION"). El alias más específico va primero.
+  inicial: ['asignacion inicial', 'asignacion', 'presupuesto inicial', 'p. inicial', 'inicial', 'pi'],
   // Las reformas pueden venir como 'modificado'.
   reformas: ['reformas', 'reforma', 'modificado', 'modificaciones', 'modificacion'],
   codificado: ['codificado', 'presupuesto codificado', 'p. codificado', 'vigente', 'pc'],
@@ -86,7 +88,23 @@ function mapearColumnas(encabezados) {
     return -1;
   };
   for (const [campo, alias] of Object.entries(COLUMNAS_ESPERADAS)) {
-    let idx = buscar(alias, (h, a) => h === a);
+    let idx = -1;
+    // La descripción suele ir inmediatamente a la derecha del código
+    // ("código, denominación"). Si esa columna es un encabezado de nombre, se
+    // prefiere sobre otras coincidencias; así, cuando hay varias columnas
+    // "NOMBRE" (p. ej. nombre del producto y nombre del ítem), se toma el del
+    // ítem y no el del rubro padre.
+    if (campo === 'descripcion' && mapa.codigo != null) {
+      const j = mapa.codigo + 1;
+      if (
+        j < limpios.length &&
+        !usados.has(j) &&
+        limpios[j] &&
+        alias.some((a) => limpios[j] === a || limpios[j].includes(a))
+      )
+        idx = j;
+    }
+    if (idx === -1) idx = buscar(alias, (h, a) => h === a);
     if (idx === -1) idx = buscar(alias, (h, a) => h.includes(a));
     if (idx !== -1) {
       mapa[campo] = idx;

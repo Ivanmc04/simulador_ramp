@@ -75,7 +75,10 @@ function extraerCodigo(tokens) {
     const codigo = item ? normalizarCodigo(item) : '';
     if (!codigo || !esCodigoEgreso(codigo)) return null;
     const resto = mLargo[2] ? [mLargo[2], ...tokens.slice(1)] : tokens.slice(1);
-    return { codigo, resto };
+    // 'largo' marca el formato e-SIGEF "por funciones": permite el patrón
+    // "código + montos / denominación" sólo para estas cédulas, sin alterar el
+    // parseo de los formatos de dos líneas (SIG-AME) con código corto.
+    return { codigo, resto, largo: true };
   }
   if (esTokenCodigo(tokens[0])) {
     const codigo = normalizarCodigo(tokens[0]);
@@ -165,22 +168,35 @@ function agruparLineas(items) {
     .filter(Boolean);
 }
 
+// Encabezados/pies repetidos por página (se descartan para no contaminar
+// descripciones). Muy específicos para no chocar con denominaciones reales.
+const ES_ENCABEZADO = new RegExp(
+  '^(partida\\s+denominaci|cedula presupuestaria|periodo\\s+desde|gad\\.?\\s+municipal|' +
+    '\\(a\\)\\s*\\(b\\)|g=\\(c-d\\))',
+  'i'
+);
+
 /**
- * Analiza el texto extraído y devuelve partidas candidatas. Maneja dos
+ * Analiza el texto extraído y devuelve partidas candidatas. Maneja varias
  * estructuras reales de cédula:
- *   · Una sola línea:    "510105 NOMBRE  inicial reformas codificado … saldo"
- *   · Dos líneas (SIG-AME): "5.1.01.05 Nombre" y, debajo, la fila de montos.
+ *   · Una sola línea:        "510105 NOMBRE  inicial reformas codificado … saldo"
+ *   · Dos líneas (SIG-AME):  "5.1.01.05 Nombre" y, debajo, la fila de montos.
+ *   · Código + montos / texto (e-SIGEF "por funciones", GAD Baños): el código y
+ *     los montos van en una línea y la denominación en la línea siguiente.
  */
 export function parsearTextoPDF(paginas) {
   const partidas = [];
   let pend = null; // { codigo, nombre } a la espera de su fila de montos
+  let sinDesc = null; // partida creada con montos, a la espera de su denominación
   let ignoradas = 0;
 
   for (const linea of paginas.flat()) {
     if (/total/i.test(linea)) {
       pend = null;
+      sinDesc = null;
       continue;
     }
+    if (ES_ENCABEZADO.test(linea)) continue;
     const tokens = unirSignos(linea.split(/\s+/).filter(Boolean));
     if (!tokens.length) continue;
 
@@ -200,6 +216,21 @@ export function parsearTextoPDF(paginas) {
       } else {
         pend = { codigo: ext.codigo, nombre };
       }
+      sinDesc = null;
+    } else if (ext && ext.largo) {
+      // Línea con código e-SIGEF largo + SÓLO montos (la denominación está en la
+      // línea siguiente). Sólo aplica a este formato para no afectar a los demás.
+      const resto = quitarPorcentaje(ext.resto);
+      const nums = resto.filter(esNumero).map(parseMonto);
+      if (nums.length >= 5) {
+        const p = armarPDF(ext.codigo, '', nums);
+        partidas.push(p);
+        sinDesc = p; // su denominación llegará en la siguiente línea de texto
+        pend = null;
+      } else {
+        pend = { codigo: ext.codigo, nombre: '' };
+        sinDesc = null;
+      }
     } else if (tokens.length >= 5 && tokens.every(esNumero)) {
       // Fila de sólo montos: corresponde al código pendiente.
       if (pend) {
@@ -208,12 +239,18 @@ export function parsearTextoPDF(paginas) {
       } else {
         ignoradas++;
       }
+      sinDesc = null;
     } else if (!tokens.some(esNumero)) {
-      // Texto puro: continuación del nombre del código pendiente (los
-      // encabezados/pies de página, sin pendiente, simplemente se ignoran).
+      // Texto puro: continuación del nombre del código pendiente (dos líneas) o
+      // la denominación de la partida recién creada con montos (formato Baños).
       if (pend) pend.nombre = `${pend.nombre} ${linea}`.trim();
+      else if (sinDesc && !sinDesc.descripcion) {
+        sinDesc.descripcion = linea.trim();
+        sinDesc = null;
+      }
     } else {
       ignoradas++;
+      sinDesc = null;
     }
   }
 

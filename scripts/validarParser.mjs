@@ -89,6 +89,20 @@ console.log('\n===== PDF e-SIGEF "por funciones" (código largo) =====');
   ]);
   const p2 = r2.partidas[0];
   check('PDF reforma negativa: reformas = -4.115,00', !!p2 && Math.abs(p2.reformas + 4115) < 0.5);
+
+  // Patrón "código + montos" en una línea y la denominación en la SIGUIENTE
+  // (PDF.js entrega así muchas filas de la cédula del GAD Baños).
+  const r3 = parsearTextoPDF([
+    [
+      '11151010500000000000000001 538,776.00 0.00 538,776.00 225,376.29 225,376.29 213,597.18 313,399.71 313,399.71',
+      'REMUNERACIONES UNIFICADAS',
+    ],
+  ]);
+  const p3 = r3.partidas[0];
+  check('PDF código+montos/texto: reconoce la partida', r3.partidas.length === 1);
+  check('PDF código+montos/texto: ítem 51.01.05', !!p3 && p3.codigo === '51.01.05');
+  check('PDF código+montos/texto: inicial = 538.776,00', !!p3 && Math.abs(p3.inicial - 538776) < 0.5);
+  check('PDF código+montos/texto: toma la denominación de la línea siguiente', !!p3 && /REMUNERACIONES/.test(p3.descripcion));
 }
 
 console.log('\n' + (ok ? 'PARSER OK' : 'PARSER CON FALLAS'));

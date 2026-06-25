@@ -124,6 +124,15 @@ console.log('\n===== PDF e-SIGEF "por funciones" (código largo) =====');
   check('PDF 6 segmentos: código 73.02.05.0101', !!p6 && p6.codigo === '73.02.05.0101');
   check('PDF 6 segmentos: codificado = 400.333,32', !!p6 && Math.abs(p6.codificado - 400333.32) < 0.5);
 
+  // Denominación que empieza con paréntesis/porcentaje (SACHA '75.05.01.12':
+  // "(81% Del 5% Stctea) Mujer…"): se reconoce por tener letra en algún token.
+  const r7 = parsearTextoPDF([
+    ['7.5.05.01.12 (81% Del 5% Stctea) Mujer - Mantenimiento', '138.955,18 0,00 138.955,18 0,00 138.955,18 0,00 0,00 138.955,18'],
+  ]);
+  const p7 = r7.partidas[0];
+  check('PDF nombre con paréntesis/%: reconoce 75.05.01.12', r7.partidas.length === 1 && !!p7 && p7.codigo === '75.05.01.12');
+  check('PDF nombre con paréntesis/%: codificado = 138.955,18', !!p7 && Math.abs(p7.codificado - 138955.18) < 0.5);
+
   // El pie de página con RUC (13 díg.) + dirección NO debe tomarse como código
   // (antes extraía '60.00.17' y le pegaba el total institucional → duplicaba).
   const r4 = parsearTextoPDF([

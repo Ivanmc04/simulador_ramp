@@ -227,7 +227,10 @@ export function parsearTextoPDF(paginas) {
     if (!tokens.length) continue;
 
     const ext = extraerCodigo(tokens);
-    const restoEsTexto = ext && ext.resto.length && /[A-Za-zÁ-Úá-úÑñ]/.test(ext.resto[0]);
+    // Hay denominación si CUALQUIER token del resto tiene letra (no sólo el
+    // primero): así se reconocen nombres que empiezan con un paréntesis o
+    // porcentaje, p. ej. "(81% Del 5% Stctea) Mujer - Mantenimiento…".
+    const restoEsTexto = ext && ext.resto.some((t) => /[A-Za-zÁ-Úá-úÑñ]/.test(t));
 
     if (ext && ext.largo) {
       // e-SIGEF "por funciones" (8 columnas fijas). Los montos son los ÚLTIMOS 8

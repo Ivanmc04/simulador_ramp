@@ -103,6 +103,14 @@ console.log('\n===== PDF e-SIGEF "por funciones" (código largo) =====');
   check('PDF código+montos/texto: ítem 51.01.05', !!p3 && p3.codigo === '51.01.05');
   check('PDF código+montos/texto: inicial = 538.776,00', !!p3 && Math.abs(p3.inicial - 538776) < 0.5);
   check('PDF código+montos/texto: toma la denominación de la línea siguiente', !!p3 && /REMUNERACIONES/.test(p3.descripcion));
+
+  // El pie de página con RUC (13 díg.) + dirección NO debe tomarse como código
+  // (antes extraía '60.00.17' y le pegaba el total institucional → duplicaba).
+  const r4 = parsearTextoPDF([
+    ['1460001770001 Santiago Lafebre y 10 de agosto municipiologrono@hotmail.com'],
+    ['5,948,141.21 7,965,917.90 13,914,059.11 0.00 0.00 0.00 0.00 0.00'],
+  ]);
+  check('PDF pie de página (RUC) no genera partida falsa', !r4.partidas.some((p) => p.codigo === '60.00.17'));
 }
 
 console.log('\n' + (ok ? 'PARSER OK' : 'PARSER CON FALLAS'));

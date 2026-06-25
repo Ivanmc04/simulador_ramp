@@ -65,12 +65,16 @@ const esTokenCodigo = (t) =>
 // función/programa (naturaleza 1–4). Devuelve { codigo, resto } o null.
 function extraerCodigo(tokens) {
   if (!tokens.length) return null;
-  // e-SIGEF "por funciones": código concatenado largo (≥ 12 díg.) que embebe el
-  // ítem presupuestario (estructura + '510105' + relleno) y que PDF.js puede
-  // entregar pegado a la denominación, p. ej. '11151010500000000000000001REMUNERACIONES'.
-  // El ítem es la primera ventana de 6 dígitos que empieza en naturaleza 5–9.
-  const mLargo = tokens[0].match(/^(\d{12,})(\D.*)?$/);
+  // e-SIGEF "por funciones": código concatenado largo (≥ 18 díg.) que embebe el
+  // ítem presupuestario (estructura + '510105' + relleno de ceros) y que PDF.js
+  // puede entregar pegado a la denominación, p. ej.
+  // '11151010500000000000000001REMUNERACIONES'. El ítem es la primera ventana de
+  // 6 dígitos que empieza en naturaleza 5–9. Se exige el relleno de ceros del
+  // formato (≥6 ceros consecutivos) para NO confundir un RUC u otro
+  // identificador largo (p. ej. '1460001770001' del pie de página) con un código.
+  const mLargo = tokens[0].match(/^(\d{18,})(\D.*)?$/);
   if (mLargo) {
+    if (!/0{6,}/.test(mLargo[1])) return null;
     const item = (mLargo[1].match(/[5-9]\d{5}/) || [])[0];
     const codigo = item ? normalizarCodigo(item) : '';
     if (!codigo || !esCodigoEgreso(codigo)) return null;

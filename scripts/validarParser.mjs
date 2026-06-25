@@ -103,6 +103,26 @@ console.log('\n===== PDF e-SIGEF "por funciones" (código largo) =====');
   check('PDF código+montos/texto: ítem 51.01.05', !!p3 && p3.codigo === '51.01.05');
   check('PDF código+montos/texto: inicial = 538.776,00', !!p3 && Math.abs(p3.inicial - 538776) < 0.5);
   check('PDF código+montos/texto: toma la denominación de la línea siguiente', !!p3 && /REMUNERACIONES/.test(p3.descripcion));
+  check('PDF largo: pagado real (col F) = 213.597,18', !!p3 && Math.abs(p3.pagado - 213597.18) < 0.5);
+
+  // Fila de deuda: prefijo de función empieza en 5–9 ('511'), ítem en offset 3
+  // ('960201' = 96.02.01); el ID de proyecto en la denominación ('65756') NO
+  // debe colarse como monto (se toman los últimos 8 números).
+  const r5 = parsearTextoPDF([
+    ['51196020100000000000900001 AMORTIZACIÓN PRESTAMO BDE 65756 27,584.27 0.00 27,584.27 19,569.90 19,569.90 19,569.90 8,014.37 8,014.37'],
+  ]);
+  const p5 = r5.partidas[0];
+  check('PDF largo deuda: ítem 96.02.01 (offset 3)', !!p5 && p5.codigo === '96.02.01');
+  check('PDF largo deuda: inicial = 27.584,27 (no el ID de proyecto)', !!p5 && Math.abs(p5.inicial - 27584.27) < 0.5);
+  check('PDF largo deuda: pagado real (col F) = 19.569,90', !!p5 && Math.abs(p5.pagado - 19569.9) < 0.5);
+
+  // Código con subítem de 4 díg. partido en dos (6 segmentos): '7.3.02.05.01.01'.
+  const r6 = parsearTextoPDF([
+    ['7.3.02.05.01.01 Espectáculos Culturales Y Sociales', '351.500,00 48.833,32 400.333,32 198.933,00 201.400,32 172.031,50 172.031,50 228.301,82'],
+  ]);
+  const p6 = r6.partidas[0];
+  check('PDF 6 segmentos: código 73.02.05.0101', !!p6 && p6.codigo === '73.02.05.0101');
+  check('PDF 6 segmentos: codificado = 400.333,32', !!p6 && Math.abs(p6.codificado - 400333.32) < 0.5);
 
   // El pie de página con RUC (13 díg.) + dirección NO debe tomarse como código
   // (antes extraía '60.00.17' y le pegaba el total institucional → duplicaba).

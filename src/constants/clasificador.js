@@ -178,11 +178,15 @@ export function clasificarPartida(codigoRaw) {
       esGastoComputable = true;
     } else if (config.subgruposHabilitados?.[subgrupo]) {
       subgrupoNombre = config.subgruposHabilitados[subgrupo];
-      if (config.itemsExcluidos?.has(codigo)) {
+      // El ítem prohibido se identifica por sus 3 primeros segmentos (GG.SS.II),
+      // de modo que también se excluyen los subítems desagregados, p. ej.
+      // '73.02.05.0101' = ítem 73.02.05 (Espectáculos), prohibido.
+      const item = codigo.split('.').slice(0, 3).join('.');
+      if (config.itemsExcluidos?.has(item)) {
         esGastoComputable = false;
         esItemProhibido = true;
-        razonExclusion = `Ítem ${codigo} (${
-          ITEMS_PROHIBIDOS_73[codigo] || 'no permitido'
+        razonExclusion = `Ítem ${item} (${
+          ITEMS_PROHIBIDOS_73[item] || 'no permitido'
         }) expresamente excluido por el Art. 198.2 COOTAD.`;
       } else {
         esGastoComputable = true;

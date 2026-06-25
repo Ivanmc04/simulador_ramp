@@ -58,7 +58,7 @@ function unirSignos(tokens) {
 // ¿El token inicial parece un código? (separadores, con subítem de hasta 3
 // dígitos, o dígitos concatenados de 4 a 11).
 const esTokenCodigo = (t) =>
-  /^\d{1,2}([.,]\d{1,3}){1,4}$/.test(t) || /^\d{4,11}$/.test(t);
+  /^\d{1,2}([.,]\d{1,3}){1,7}$/.test(t) || /^\d{4,11}$/.test(t);
 
 // Extrae el código de EGRESO del inicio de una línea. Admite separación por
 // punto, coma, espacio o dígitos concatenados. Rechaza los códigos de
@@ -75,8 +75,11 @@ function extraerCodigo(tokens) {
   const mLargo = tokens[0].match(/^(\d{18,})(\D.*)?$/);
   if (mLargo) {
     if (!/0{6,}/.test(mLargo[1])) return null;
-    const item = (mLargo[1].match(/[5-9]\d{5}/) || [])[0];
-    const codigo = item ? normalizarCodigo(item) : '';
+    // Estructura e-SIGEF "por funciones": 3 díg. de función + 6 díg. del ítem +
+    // relleno. El ítem está SIEMPRE en el offset 3 (no la primera ventana 5–9,
+    // que falla cuando la función empieza en 5–9, p. ej. '511'+'560201').
+    const item = mLargo[1].slice(3, 9);
+    const codigo = normalizarCodigo(item);
     if (!codigo || !esCodigoEgreso(codigo)) return null;
     const resto = mLargo[2] ? [mLargo[2], ...tokens.slice(1)] : tokens.slice(1);
     // 'largo' marca el formato e-SIGEF "por funciones": permite el patrón
@@ -134,6 +137,25 @@ function armarPDF(codigo, descripcion, nums) {
     codificado,
     devengado,
     pagado: devengado,
+  };
+}
+
+// Cédula e-SIGEF "por funciones" (GAD Baños): 8 columnas en orden fijo
+//   Inicial · Reformas · Codificado · Compromiso · Devengado · Pagado ·
+//   Saldo por Comprometer · Saldo por Devengar.
+// Se toman los ÚLTIMOS 8 montos (así los IDs de proyecto/préstamo que aparecen
+// dentro de la denominación —p. ej. "PRESTAMO BDE 65756"— no se cuelan como
+// montos) y se mapean las columnas reales de devengado y pagado.
+function armarLargo(codigo, descripcion, nums) {
+  const n = nums.slice(-8);
+  return {
+    codigo,
+    descripcion: String(descripcion || '').trim(),
+    inicial: n[0] || 0,
+    reformas: n[1] || 0,
+    codificado: n[2] || 0,
+    devengado: n[4] || 0,
+    pagado: n[5] || 0,
   };
 }
 
@@ -207,7 +229,23 @@ export function parsearTextoPDF(paginas) {
     const ext = extraerCodigo(tokens);
     const restoEsTexto = ext && ext.resto.length && /[A-Za-zÁ-Úá-úÑñ]/.test(ext.resto[0]);
 
-    if (ext && restoEsTexto) {
+    if (ext && ext.largo) {
+      // e-SIGEF "por funciones" (8 columnas fijas). Los montos son los ÚLTIMOS 8
+      // tokens numéricos; la denominación es lo previo (puede ir en esta línea o,
+      // si la línea sólo trae montos, en la línea de texto siguiente).
+      const resto = quitarPorcentaje(ext.resto);
+      const k = resto.length;
+      if (k >= 8 && resto.slice(k - 8).every(esNumero)) {
+        const nombre = resto.slice(0, k - 8).join(' ');
+        const p = armarLargo(ext.codigo, nombre, resto.slice(k - 8).map(parseMonto));
+        partidas.push(p);
+        sinDesc = nombre ? null : p; // sin denominación: llegará en la línea siguiente
+        pend = null;
+      } else {
+        pend = { codigo: ext.codigo, nombre: resto.filter((t) => !esNumero(t)).join(' '), largo: true };
+        sinDesc = null;
+      }
+    } else if (ext && restoEsTexto) {
       // Línea con código + nombre (+ montos al final, sin la columna de %).
       const resto = quitarPorcentaje(ext.resto);
       let i = resto.length;
@@ -221,24 +259,11 @@ export function parsearTextoPDF(paginas) {
         pend = { codigo: ext.codigo, nombre };
       }
       sinDesc = null;
-    } else if (ext && ext.largo) {
-      // Línea con código e-SIGEF largo + SÓLO montos (la denominación está en la
-      // línea siguiente). Sólo aplica a este formato para no afectar a los demás.
-      const resto = quitarPorcentaje(ext.resto);
-      const nums = resto.filter(esNumero).map(parseMonto);
-      if (nums.length >= 5) {
-        const p = armarPDF(ext.codigo, '', nums);
-        partidas.push(p);
-        sinDesc = p; // su denominación llegará en la siguiente línea de texto
-        pend = null;
-      } else {
-        pend = { codigo: ext.codigo, nombre: '' };
-        sinDesc = null;
-      }
     } else if (tokens.length >= 5 && tokens.every(esNumero)) {
       // Fila de sólo montos: corresponde al código pendiente.
       if (pend) {
-        partidas.push(armarPDF(pend.codigo, pend.nombre, tokens.map(parseMonto)));
+        const arma = pend.largo ? armarLargo : armarPDF;
+        partidas.push(arma(pend.codigo, pend.nombre, tokens.map(parseMonto)));
         pend = null;
       } else {
         ignoradas++;

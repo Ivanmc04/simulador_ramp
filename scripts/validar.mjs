@@ -59,6 +59,9 @@ check('Umbral 2026 = 65', umbral === 65);
 check('Indicador >= umbral (cumple por poco)', indDev >= umbral);
 check('73.02.05 NO computable', clasificarPartida('73.02.05').esGastoComputable === false);
 check('73.02.05 marcado prohibido', clasificarPartida('73.02.05').esItemProhibido === true);
+// Subítem desagregado del ítem prohibido (p. ej. SACHA '73.02.05.0101').
+check('73.02.05.0101 (subítem) NO computable', clasificarPartida('73.02.05.0101').esGastoComputable === false);
+check('73.02.05.0101 (subítem) marcado prohibido', clasificarPartida('73.02.05.0101').esItemProhibido === true);
 check('75.01.05 computable', clasificarPartida('75.01.05').esGastoComputable === true);
 check('84.01.03 computable', clasificarPartida('84.01.03').esGastoComputable === true);
 check('88.01.01 requiere Anexo E', clasificarPartida('88.01.01').requiereAnexoE === true);

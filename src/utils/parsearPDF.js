@@ -129,6 +129,13 @@ function armarPDF(codigo, descripcion, nums) {
   const codificado = nums[2] || 0;
   const ultimo = nums[nums.length - 1] || 0;
   const devengado = Math.max(0, codificado - ultimo);
+  // Pagado: columna real según el número de columnas del formato.
+  //  · 8 cols (SIG-AME): Ini Ref Cod Compromiso SaldoComp Devengado Pagado SaldoDev → idx 6
+  //  · 10 cols (resumen e-SIGEF / Pastaza): … Dev.Acum Pago.Acum SaldoComp SaldoDev → idx 7
+  // En otros formatos no se puede ubicar con certeza: se aproxima al devengado.
+  let pagado = devengado;
+  if (nums.length === 8 && nums[6] != null) pagado = nums[6];
+  else if (nums.length === 10 && nums[7] != null) pagado = nums[7];
   return {
     codigo,
     descripcion: String(descripcion || '').trim(),
@@ -136,7 +143,7 @@ function armarPDF(codigo, descripcion, nums) {
     reformas,
     codificado,
     devengado,
-    pagado: devengado,
+    pagado: Math.min(pagado, devengado),
   };
 }
 

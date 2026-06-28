@@ -46,6 +46,9 @@ const casos = [
   // (producto e ítem). Las filas de subtotal tienen PARTIDA vacía (se descartan
   // como "sin código"), por eso no aplica el aviso de la regla de hojas.
   { f: 'Cédula - 2026-06-22 gastos.xls', minPart: 700, modo: 'tabla', inicialMin: 1 },
+  // GAD Guano: encabezado con celdas combinadas (inicial sin encabezado, nombre
+  // del ítem en otra columna). refinarMapa debe recuperar inicial y descripción.
+  { f: 'CEDULA DE GASTOS 2026 GAD-GUANO.xls', minPart: 500, modo: 'tabla', subtot: true, inicialMin: 1000000, descTexto: true },
 ];
 console.log('\n===== Cédulas reales (Ejemplos/) =====');
 for (const c of casos) {
@@ -68,6 +71,10 @@ for (const c of casos) {
   if (c.inicialMin != null) {
     const sumIni = res.partidas.reduce((s, p) => s + (p.inicial || 0), 0);
     check(`  ${c.f}: mapea la columna inicial/asignación (suma > 0)`, sumIni >= c.inicialMin);
+  }
+  if (c.descTexto) {
+    const conTexto = res.partidas.slice(0, 40).filter((p) => /[A-Za-zÁ-Úá-úÑñ]/.test(p.descripcion || '')).length;
+    check(`  ${c.f}: descripción es texto real (no subcódigo)`, conTexto >= 30);
   }
 }
 

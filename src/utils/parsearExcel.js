@@ -146,6 +146,12 @@ function armarPartida(codigoRaw, descripcion, nums) {
   const codificado = nums[2] || 0;
   const ultimo = nums[nums.length - 1] || 0;
   const devengado = Math.max(0, codificado - ultimo);
+  // Pagado: columna real según el número de columnas (igual que en el PDF).
+  //  · 8 cols (SIG-AME): … Devengado Pagado SaldoDev → idx 6
+  //  · 10 cols (resumen e-SIGEF): … Dev.Acum Pago.Acum SaldoComp SaldoDev → idx 7
+  let pagado = devengado;
+  if (nums.length === 8 && nums[6] != null) pagado = nums[6];
+  else if (nums.length === 10 && nums[7] != null) pagado = nums[7];
   return {
     codigo: normalizarCodigo(codigoRaw),
     descripcion: String(descripcion || '').trim(),
@@ -153,7 +159,7 @@ function armarPartida(codigoRaw, descripcion, nums) {
     reformas,
     codificado,
     devengado,
-    pagado: devengado,
+    pagado: Math.min(pagado, devengado),
   };
 }
 
@@ -186,10 +192,62 @@ export function sanearCoherencia(partidas) {
   return { partidas: out, ajustadas };
 }
 
+// Refina el mapa con los DATOS cuando el encabezado está desalineado por celdas
+// combinadas (p. ej. cédula del GAD Guano: el inicial no tiene encabezado y la
+// columna "NOMBRE" del ítem trae un subcódigo numérico). Sólo actúa si detecta
+// un problema, por lo que no altera los formatos que ya mapean bien.
+function refinarMapa(filas, fila, mapa) {
+  const datos = [];
+  for (let i = fila + 1; i < filas.length && datos.length < 200; i++) {
+    const row = filas[i];
+    if (row && row.length && esCodigoEgreso(normalizarCodigo(String(row[mapa.codigo] ?? '')))) datos.push(row);
+  }
+  if (datos.length < 5) return mapa;
+  const esTexto = (v) => /[A-Za-zÁ-Úá-úÑñ]/.test(String(v ?? ''));
+  const esNum = (v) => v != null && v !== '' && /\d/.test(String(v)) && !Number.isNaN(parseMonto(v));
+  const cuenta = (col, test) => (col == null ? 0 : datos.reduce((n, r) => n + (test(r[col]) ? 1 : 0), 0));
+  const total = (col) => (col == null ? 0 : datos.reduce((s, r) => s + parseMonto(r[col]), 0));
+
+  // (1) Descripción ausente o mayormente numérica → tomar la mejor columna de
+  // texto (entre el código y el codificado): nombre real del ítem.
+  if (mapa.descripcion == null || cuenta(mapa.descripcion, esTexto) < datos.length * 0.4) {
+    const desde = (mapa.descripcion ?? mapa.codigo) + 1;
+    const hasta = mapa.codificado ?? desde + 9;
+    let mejor = -1, mejorN = 0;
+    for (let c = desde; c < hasta; c++) {
+      if (c === mapa.codigo) continue;
+      const n = cuenta(c, esTexto);
+      if (n > mejorN) { mejorN = n; mejor = c; }
+    }
+    if (mejor !== -1 && mejorN >= datos.length * 0.5) mapa.descripcion = mejor;
+  }
+
+  // (2) Si inicial+reformas no cuadra con el codificado, reinferir esas columnas
+  // como las dos columnas numéricas inmediatas a la izquierda del codificado.
+  if (mapa.codificado != null) {
+    const cod = total(mapa.codificado);
+    if (cod > 0 && Math.abs(total(mapa.inicial) + total(mapa.reformas) - cod) > cod * 0.01) {
+      const colsNum = [];
+      for (let c = 0; c < mapa.codificado; c++) {
+        if (c !== mapa.codigo && cuenta(c, esNum) >= datos.length * 0.5) colsNum.push(c);
+      }
+      if (colsNum.length >= 2) {
+        const ni = colsNum[colsNum.length - 2], nr = colsNum[colsNum.length - 1];
+        if (Math.abs(total(ni) + total(nr) - cod) < cod * 0.02) { mapa.inicial = ni; mapa.reformas = nr; }
+        else if (Math.abs(total(nr) - cod) < cod * 0.02) { mapa.inicial = nr; mapa.reformas = null; }
+      } else if (colsNum.length === 1 && Math.abs(total(colsNum[0]) - cod) < cod * 0.02) {
+        mapa.inicial = colsNum[0]; mapa.reformas = null;
+      }
+    }
+  }
+  return mapa;
+}
+
 // ---- Modo TABLA (cédula con encabezados) -----------------------------------
 function parsearTabla(filas) {
   const { fila, mapa } = detectarFilaEncabezado(filas);
   if (mapa.codigo == null) return { partidas: [], mapa, ignoradas: 0 };
+  refinarMapa(filas, fila, mapa);
 
   const get = (row, campo, texto = false) => {
     const idx = mapa[campo];

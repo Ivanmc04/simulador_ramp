@@ -159,7 +159,7 @@ function armarPartida(codigoRaw, descripcion, nums) {
     reformas,
     codificado,
     devengado,
-    pagado: Math.min(pagado, devengado),
+    pagado,
   };
 }
 
@@ -172,24 +172,20 @@ function soloHojas(partidas) {
   );
 }
 
-// Coherencia presupuestaria de la cadena de ejecución: codificado ≥ devengado ≥
-// pagado. Se limita el pagado al devengado y se eleva el codificado al mayor de
-// los tres, SIN alterar el devengado (el indicador RAMP se basa en el devengado).
+// Coherencia presupuestaria: idealmente codificado ≥ devengado ≥ pagado. NO se
+// alteran los valores —se conservan EXACTAMENTE como constan en la cédula, para
+// que los totales del simulador coincidan con el archivo original—; sólo se
+// CUENTAN las partidas incoherentes para advertir de una posible inconsistencia
+// del propio archivo fuente (p. ej. codificado < devengado, o pagado > devengado).
 export function sanearCoherencia(partidas) {
   let ajustadas = 0;
-  const out = partidas.map((p) => {
+  partidas.forEach((p) => {
     const dev = p.devengado || 0;
-    const pag0 = p.pagado || 0;
-    const cod0 = p.codificado || 0;
-    const pag = Math.min(pag0, dev); // no se puede pagar más de lo devengado
-    const cod = Math.max(cod0, dev, pag); // no se puede devengar/pagar más de lo codificado
-    if (cod !== cod0 || pag !== pag0) {
-      ajustadas++;
-      return { ...p, codificado: cod, pagado: pag };
-    }
-    return p;
+    const pag = p.pagado || 0;
+    const cod = p.codificado || 0;
+    if (dev > cod + 0.005 || pag > dev + 0.005) ajustadas++;
   });
-  return { partidas: out, ajustadas };
+  return { partidas, ajustadas };
 }
 
 // Refina el mapa con los DATOS cuando el encabezado está desalineado por celdas
@@ -354,7 +350,7 @@ export function parsearHoja(wb, nombreHoja) {
     advertencias.push(`${subtotales} fila(s) de subtotal (grupo/subgrupo) omitida(s) para evitar doble conteo.`);
   if (san.ajustadas > 0)
     advertencias.push(
-      `${san.ajustadas} partida(s) con codificado menor al devengado/pagado: se ajustó el codificado por coherencia.`
+      `${san.ajustadas} partida(s) de la cédula con codificado < devengado o pagado > devengado (posible inconsistencia del archivo original). Se conservan los valores tal como constan.`
     );
   if (ignoradas) advertencias.push(`${ignoradas} fila(s) ignorada(s) (totales o sin código válido).`);
 

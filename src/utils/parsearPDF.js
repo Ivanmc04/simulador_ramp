@@ -133,8 +133,13 @@ function armarPDF(codigo, descripcion, nums) {
   //  · 8 cols (SIG-AME): Ini Ref Cod Compromiso SaldoComp Devengado Pagado SaldoDev → idx 6
   //  · 10 cols (resumen e-SIGEF / Pastaza): … Dev.Acum Pago.Acum SaldoComp SaldoDev → idx 7
   // En otros formatos no se puede ubicar con certeza: se aproxima al devengado.
+  // Pagado: columna real según el número de columnas del formato.
+  //  · 8 cols (SIG-AME): Ini Ref Cod Compromiso SaldoComp Devengado Pagado SaldoDev → idx 6
+  //  · 11 cols (resumen e-SIGEF/Pastaza, sin la columna %): Ini Ref Cod CompP
+  //    CompAcum DevP DevAcum PagP PagAcum SaldoComp SaldoDev → Pago Acumulado idx 8
   let pagado = devengado;
   if (nums.length === 8 && nums[6] != null) pagado = nums[6];
+  else if (nums.length === 11 && nums[8] != null) pagado = nums[8];
   else if (nums.length === 10 && nums[7] != null) pagado = nums[7];
   return {
     codigo,
@@ -143,7 +148,7 @@ function armarPDF(codigo, descripcion, nums) {
     reformas,
     codificado,
     devengado,
-    pagado: Math.min(pagado, devengado),
+    pagado,
   };
 }
 
@@ -311,7 +316,7 @@ export function parsearTextoPDF(paginas) {
     advertencias.push(`${subtotales} subtotal(es) omitido(s) para evitar doble conteo.`);
   if (san.ajustadas > 0)
     advertencias.push(
-      `${san.ajustadas} partida(s) con codificado menor al devengado/pagado: se ajustó el codificado por coherencia.`
+      `${san.ajustadas} partida(s) de la cédula con codificado < devengado o pagado > devengado (posible inconsistencia del archivo original). Se conservan los valores tal como constan.`
     );
   if (ignoradas) advertencias.push(`${ignoradas} línea(s) descartada(s).`);
   return { partidas: san.partidas, advertencias };

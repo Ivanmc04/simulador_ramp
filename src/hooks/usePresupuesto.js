@@ -54,6 +54,8 @@ export function usePresupuesto() {
   const [transferencias88, setTransferencias88] = useState([]);
   const [cert88, setCert88] = useState(CERT88_VACIO);
   const [firmas, setFirmas] = useState(FIRMAS_VACIO);
+  // Art. 18: una firma por cada entidad receptora (clave = nombre de la entidad).
+  const [firmasReceptoras, setFirmasReceptoras] = useState({});
 
   // --- Partidas -------------------------------------------------------------
   const addPartida = useCallback(
@@ -166,6 +168,13 @@ export function usePresupuesto() {
     setFirmas((prev) => ({ ...prev, [rol]: { ...prev[rol], [campo]: valor } }));
   }, []);
 
+  const updateFirmaReceptora = useCallback((entidad, campo, valor) => {
+    setFirmasReceptoras((prev) => ({
+      ...prev,
+      [entidad]: { ...prev[entidad], [campo]: valor },
+    }));
+  }, []);
+
   // --- Acciones globales ----------------------------------------------------
   const limpiarTodo = useCallback(() => {
     setPartidas([]);
@@ -173,6 +182,7 @@ export function usePresupuesto() {
     setTransferencias88([]);
     setCert88(CERT88_VACIO);
     setFirmas(FIRMAS_VACIO);
+    setFirmasReceptoras({});
   }, []);
 
   return {
@@ -196,6 +206,8 @@ export function usePresupuesto() {
     setCert88,
     firmas,
     updateFirma,
+    firmasReceptoras,
+    updateFirmaReceptora,
     limpiarTodo,
   };
 }

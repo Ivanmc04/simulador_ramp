@@ -252,6 +252,38 @@ export default function AnexoD({ results, config, presupuesto }) {
           </div>
         )}
       </div>
+
+      {/* Nota de cumplimiento de los Art. 15 y 16 del Acuerdo MEF-MEF-2026-0012-A */}
+      <div className="mt-4 rounded-lg border border-slate-300 bg-slate-50 p-4 text-xs text-slate-600">
+        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          Nota — Art. 15 y 16 del Acuerdo MEF-MEF-2026-0012-A
+        </div>
+        <p>
+          <strong>Art. 15 (Revisión de consistencia con proyectos de inversión):</strong> este
+          anexo contrasta el gasto computable de <strong>naturaleza 7</strong> (grupos 73, 75 y 77)
+          reportado por el GAD con la información de los proyectos de inversión registrados en el{' '}
+          <strong>SIGAD</strong> (o el sistema que haga sus veces). Por cada proyecto se consigna:
+          código SENPLADES, nombre, y montos codificado, devengado y pagado al corte.
+        </p>
+        <p className="mt-1.5">
+          <strong>Art. 16 (Regla de consistencia):</strong> el valor reportado como gasto computable
+          de egresos de naturaleza 7 <strong>no podrá exceder el monto agregado</strong> de los
+          proyectos de inversión registrados en el SIGAD para el mismo período de corte. Cuando el
+          gasto de naturaleza 7 supere ese monto en cualquier fase del ciclo, la regla se marca como{' '}
+          <strong>INCONSISTENTE</strong> y debe corregirse antes de remitir el anexo.
+        </p>
+        <p className="mt-1.5 text-slate-500">
+          Estado actual de cumplimiento:{' '}
+          <strong className={s.valido ? 'text-emerald-700' : 'text-rose-700'}>
+            {!s.hayDatos
+              ? 'sin proyectos SIGAD registrados'
+              : s.valido
+              ? 'CONSISTENTE (cumple Art. 16)'
+              : 'INCONSISTENTE (incumple Art. 16)'}
+          </strong>
+          .
+        </p>
+      </div>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { etiquetaPartida, clasificarPartida } from '../constants/clasificador.js
 import { fmtUSD } from '../utils/formato.js';
 import { leerWorkbook, parsearHoja } from '../utils/parsearExcel.js';
 import { extraerTextoPDF, parsearTextoPDF } from '../utils/parsearPDF.js';
+import { fmtPct } from '../utils/formato.js';
 
 const COLS = [
   ['inicial', 'P. Inicial'],
@@ -12,6 +13,29 @@ const COLS = [
   ['devengado', 'Devengado'],
   ['pagado', 'Pagado'],
 ];
+
+// Inconsistencias del ciclo presupuestario de una partida (codificado ≥
+// devengado ≥ pagado; no puede haber devengado/pagado sin codificado). Devuelve
+// la lista de problemas (vacía si la partida es coherente). Ej.: en la cédula de
+// GUANO el ítem 5.1.01.11 sólo tiene pagado → inconsistente.
+function inconsistenciasPartida(p) {
+  const cod = p.codificado || 0;
+  const dev = p.devengado || 0;
+  const pag = p.pagado || 0;
+  const e = [];
+  if (dev > cod + 0.005) e.push('El devengado supera el codificado.');
+  if (pag > dev + 0.005) e.push('El pagado supera el devengado.');
+  if (pag > 0.005 && cod <= 0.005) e.push('Tiene pagado pero no tiene codificado.');
+  else if (dev > 0.005 && cod <= 0.005) e.push('Tiene devengado pero no tiene codificado.');
+  return e;
+}
+
+// Porcentaje de ejecución del ítem (devengado / codificado × 100).
+function porcentajeEjecucion(p) {
+  const cod = p.codificado || 0;
+  if (cod <= 0) return null;
+  return Math.round(((p.devengado || 0) / cod) * 10000) / 100;
+}
 
 // Módulo 1 — Tres vías de ingreso de la cédula presupuestaria.
 export default function CargaDatos({ presupuesto }) {
@@ -55,6 +79,7 @@ export default function CargaDatos({ presupuesto }) {
 function TablaPartidas({ presupuesto, via }) {
   const { partidas, addPartida, updatePartida, removePartida } = presupuesto;
   const esManual = via === 'manual';
+  const nInconsistentes = partidas.filter((p) => inconsistenciasPartida(p).length > 0).length;
 
   return (
     <div className="mt-4">
@@ -68,6 +93,16 @@ function TablaPartidas({ presupuesto, via }) {
           </button>
         )}
       </div>
+
+      {nInconsistentes > 0 && (
+        <div className="mb-2 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-800">
+          ⚠ <strong>{nInconsistentes}</strong> ítem(s) con inconsistencias en el ciclo
+          presupuestario (resaltados en ámbar): no cumplen{' '}
+          <strong>codificado ≥ devengado ≥ pagado</strong>, o tienen devengado/pagado sin
+          codificado. Pase el cursor sobre el ⚠ para ver el detalle. Los valores se conservan tal
+          como constan en la cédula original.
+        </div>
+      )}
 
       {partidas.length === 0 ? (
         <VacioHint>
@@ -90,6 +125,7 @@ function TablaPartidas({ presupuesto, via }) {
                     {l}
                   </th>
                 ))}
+                <th className="th text-right">% Ejec.</th>
                 <th className="th"></th>
               </tr>
             </thead>
@@ -97,15 +133,32 @@ function TablaPartidas({ presupuesto, via }) {
               {partidas.map((p) => {
                 const et = etiquetaPartida(p.codigo);
                 const c = clasificarPartida(p.codigo);
+                const inc = inconsistenciasPartida(p);
+                const pct = porcentajeEjecucion(p);
                 return (
-                  <tr key={p.id} className={c.esItemProhibido ? 'bg-rose-50' : ''}>
+                  <tr
+                    key={p.id}
+                    className={
+                      c.esItemProhibido ? 'bg-rose-50' : inc.length ? 'bg-amber-50' : ''
+                    }
+                  >
                     <td className="td">
-                      <input
-                        className="input w-24"
-                        value={p.codigo}
-                        placeholder="73.02.04"
-                        onChange={(e) => updatePartida(p.id, 'codigo', e.target.value)}
-                      />
+                      <div className="flex items-center gap-1">
+                        {inc.length > 0 && (
+                          <span
+                            className="flex-none cursor-help text-amber-600"
+                            title={`Inconsistencia en el ciclo presupuestario:\n• ${inc.join('\n• ')}`}
+                          >
+                            ⚠
+                          </span>
+                        )}
+                        <input
+                          className="input w-24"
+                          value={p.codigo}
+                          placeholder="73.02.04"
+                          onChange={(e) => updatePartida(p.id, 'codigo', e.target.value)}
+                        />
+                      </div>
                     </td>
                     <td className="td">
                       {p.codigo ? (
@@ -132,15 +185,25 @@ function TablaPartidas({ presupuesto, via }) {
                         }
                       />
                     </td>
-                    {COLS.map(([campo]) => (
-                      <td key={campo} className="td text-right">
-                        <NumberInput
-                          className="input w-28 text-right"
-                          value={p[campo]}
-                          onChange={(n) => updatePartida(p.id, campo, n)}
-                        />
-                      </td>
-                    ))}
+                    {COLS.map(([campo]) => {
+                      const malo =
+                        (campo === 'devengado' && (p.devengado || 0) > (p.codificado || 0) + 0.005) ||
+                        (campo === 'pagado' && (p.pagado || 0) > (p.devengado || 0) + 0.005);
+                      return (
+                        <td key={campo} className="td text-right">
+                          <NumberInput
+                            className={`input w-28 text-right ${
+                              malo ? 'border-rose-500 bg-rose-50 text-rose-700' : ''
+                            }`}
+                            value={p[campo]}
+                            onChange={(n) => updatePartida(p.id, campo, n)}
+                          />
+                        </td>
+                      );
+                    })}
+                    <td className="td text-right tabular-nums text-slate-600">
+                      {pct == null ? '—' : fmtPct(pct)}
+                    </td>
                     <td className="td">
                       <button
                         className="btn-ghost text-rose-600"

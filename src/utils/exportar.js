@@ -29,6 +29,8 @@ const CERT_ART6 =
   'Las autoridades que suscriben, en ejercicio de nuestras competencias y bajo nuestra responsabilidad, declaramos y certificamos que la información contenida en el presente anexo es íntegra, consistente y veraz, y guarda correspondencia con las cédulas presupuestarias y los registros de los sistemas financieros institucionales del Gobierno Autónomo Descentralizado.';
 const CERT_ART18 =
   'En calidad de máxima autoridad financiera del Gobierno Autónomo Descentralizado y de máxima autoridad financiera de la entidad receptora, declaramos y certificamos el monto efectivamente devengado por la entidad receptora con cargo a los recursos transferidos del Grupo 88, así como su aplicación en proyectos de inversión o en la adquisición, mantenimiento, reposición o mejora de bienes y activos de capital.';
+const NOTA_ART_15_16 =
+  'Art. 15: el Anexo D contrasta el gasto computable de naturaleza 7 (grupos 73, 75 y 77) del GAD con los proyectos de inversión registrados en el SIGAD (código, nombre y montos codificado, devengado y pagado). Art. 16: ese gasto de naturaleza 7 NO podrá exceder el monto agregado de los proyectos de inversión del SIGAD en ninguna fase del ciclo; de excederlo, la regla es INCONSISTENTE y debe corregirse antes de remitir el anexo.';
 
 // --- Firmas de responsabilidad (lista común a PDF/HTML/Excel) -----------------
 function listaFirmas(firmas = {}, results, config = {}) {
@@ -156,6 +158,72 @@ function datosE(r, transferencias88) {
       t.aplicacion || '',
     ]),
   };
+}
+
+// Cuadro comparativo del Grupo 88 por fase del ciclo (cédula vs Anexo E).
+const FASES_CICLO_E = [
+  ['inicial', 'Asignación Inicial'],
+  ['reformas', 'Reformas'],
+  ['codificado', 'Codificado'],
+  ['devengado', 'Devengado'],
+  ['pagado', 'Pagado'],
+];
+function datosComp88(r) {
+  return {
+    head: ['Fase del ciclo', 'Grupo 88 (cédula)', 'Anexo E (desagregado)', 'Diferencia'],
+    colFmt: ['text', 'usd', 'usd', 'usd'],
+    body: FASES_CICLO_E.map(([f, l]) => [
+      l,
+      r.grupo88?.[f] || 0,
+      r.grupo88Desg?.[f] || 0,
+      (r.grupo88Desg?.[f] || 0) - (r.grupo88?.[f] || 0),
+    ]),
+  };
+}
+
+// Entidades receptoras distintas del Anexo E.
+const entidadesReceptoras = (transferencias88 = []) => [
+  ...new Set(transferencias88.map((t) => (t.entidadReceptora || '').trim()).filter(Boolean)),
+];
+
+// Texto de la certificación del Art. 18 (con los valores del anexo).
+function textoCert18(config, transferencias88 = []) {
+  const ents = entidadesReceptoras(transferencias88);
+  const apps = [...new Set(transferencias88.map((t) => t.aplicacion).filter(Boolean))];
+  const totDev = transferencias88.reduce((s, t) => s + (t.devengadoReceptora || 0), 0);
+  return (
+    `Certificación (Art. 18 Acuerdo MEF-MEF-2026-0012-A): la máxima autoridad financiera del GAD ` +
+    `${config.nombreGAD || '—'} y la máxima autoridad financiera de ` +
+    `${ents.length === 1 ? 'la entidad receptora' : 'cada entidad receptora'} CERTIFICAN que el ` +
+    `monto efectivamente devengado por ${ents.length <= 1 ? 'la entidad receptora' : 'las entidades receptoras'} ` +
+    `con cargo a los recursos transferidos del Grupo 88 asciende a ${fmtUSD(totDev)}, aplicado en ` +
+    `${apps.length ? apps.join('; ') : '(sin especificar)'}. Las certificaciones que no incluyan la ` +
+    `totalidad de las especificaciones requeridas no serán válidas ni tomadas en cuenta para el ` +
+    `cómputo del cumplimiento.`
+  );
+}
+
+// Firmas del Art. 18: la máxima autoridad financiera del GAD + una por entidad receptora.
+function firmas18(firmas = {}, firmasReceptoras = {}, transferencias88 = []) {
+  const arr = [
+    {
+      titulo: 'Máx. Autoridad Financiera del GAD',
+      base: 'Art. 18 Acuerdo MEF',
+      nombre: firmas.financiera?.nombre || '',
+      cargo: firmas.financiera?.cargo || '',
+      entidad: '',
+    },
+  ];
+  entidadesReceptoras(transferencias88).forEach((ent) =>
+    arr.push({
+      titulo: 'Máx. Autoridad Financiera — Entidad Receptora',
+      base: 'Art. 18 Acuerdo MEF',
+      nombre: firmasReceptoras[ent]?.nombre || '',
+      cargo: firmasReceptoras[ent]?.cargo || '',
+      entidad: ent,
+    })
+  );
+  return arr;
 }
 
 // Versión "string USD" para PDF/HTML (formatea los importes).
@@ -302,7 +370,7 @@ function rowsToSheet(rows, cols, merges) {
 const COLS_DOC = [{ wch: 14 }, { wch: 46 }, { wch: 16 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 18 }, { wch: 34 }];
 
 // Construye la hoja-documento (mismo orden y diseño que el PDF).
-function construirHoja({ results: r, config, sigadProyectos = [], transferencias88 = [], firmas = {}, soloAnexo = null }) {
+function construirHoja({ results: r, config, sigadProyectos = [], transferencias88 = [], firmas = {}, firmasReceptoras = {}, soloAnexo = null }) {
   const rows = [];
   const merges = [];
   bloqueEncabezado(config, r).forEach((x) => rows.push(x));
@@ -311,10 +379,29 @@ function construirHoja({ results: r, config, sigadProyectos = [], transferencias
   if (!soloAnexo || soloAnexo === 'A') add('Anexo A — Egresos No Financieros', 'Art. 198.1 COOTAD · Art. 7 Acuerdo MEF', datosA(r));
   if (!soloAnexo || soloAnexo === 'B') add('Anexo B — Detalle del Gasto Computable', 'Art. 198.2 COOTAD · Art. 8 Acuerdo MEF', datosB(r));
   if (!soloAnexo || soloAnexo === 'C') add('Anexo C — Matriz de Seguimiento y Evaluación', 'Art. 198.3 COOTAD · Art. 9-10 Acuerdo MEF', datosC(r));
-  if ((!soloAnexo && sigadProyectos.length) || soloAnexo === 'D')
+  if ((!soloAnexo && sigadProyectos.length) || soloAnexo === 'D') {
     add('Anexo D — Consistencia con SIGAD', 'Art. 15-16 Acuerdo MEF', datosD(r, sigadProyectos));
-  if ((!soloAnexo && r.tieneGrupo88) || soloAnexo === 'E')
+    rows.push([celda('Nota — Art. 15 y 16 del Acuerdo MEF-MEF-2026-0012-A', ST.seccion)]);
+    rows.push([celda(NOTA_ART_15_16, ST.clausula)]);
+    rows.push([]);
+  }
+  if ((!soloAnexo && r.tieneGrupo88) || soloAnexo === 'E') {
     add('Anexo E — Transferencias de Capital (Grupo 88)', 'Art. 17-18 Acuerdo MEF', datosE(r, transferencias88));
+    add('Comparación del Grupo 88 por fase del ciclo (cédula vs Anexo E)', 'Diferencia = desagregado − cédula', datosComp88(r));
+    rows.push([celda('Certificación del Art. 18 — Acuerdo MEF-MEF-2026-0012-A', ST.seccion)]);
+    rows.push([celda(textoCert18(config, transferencias88), ST.clausula)]);
+    rows.push([]);
+    add('Firmas de la certificación (Art. 18)', 'Una por la máxima autoridad financiera del GAD y una por cada entidad receptora', {
+      head: ['Firmante', 'Nombres y apellidos', 'Cargo', 'Entidad receptora'],
+      colFmt: ['text', 'text', 'text', 'text'],
+      body: firmas18(firmas, firmasReceptoras, transferencias88).map((s) => [
+        s.titulo,
+        s.nombre || '—',
+        s.cargo || '—',
+        s.entidad || '—',
+      ]),
+    });
+  }
 
   if (!soloAnexo || soloAnexo === 'FIRMAS') {
     const { filas, merges: m } = bloqueFirmas(firmas, r, rows.length, config);
@@ -337,6 +424,7 @@ export function exportarAnexo(letra, r, config, extra = {}) {
     sigadProyectos: extra.sigadProyectos || [],
     transferencias88: extra.transferencias88 || [],
     firmas: extra.firmas || {},
+    firmasReceptoras: extra.firmasReceptoras || {},
     soloAnexo: letra,
   });
   XLSX.utils.book_append_sheet(wb, ws, `Anexo ${letra}`);
@@ -345,10 +433,10 @@ export function exportarAnexo(letra, r, config, extra = {}) {
 
 // Paquete completo: un anexo por hoja (pestaña) + una hoja de certificación/firmas.
 export function exportarPaqueteCompleto(payload) {
-  const { results: r, config, sigadProyectos = [], transferencias88 = [], firmas = {} } = payload;
+  const { results: r, config, sigadProyectos = [], transferencias88 = [], firmas = {}, firmasReceptoras = {} } = payload;
   const wb = XLSX.utils.book_new();
   const hoja = (soloAnexo, nombre) => {
-    const ws = construirHoja({ results: r, config, sigadProyectos, transferencias88, firmas, soloAnexo });
+    const ws = construirHoja({ results: r, config, sigadProyectos, transferencias88, firmas, firmasReceptoras, soloAnexo });
     XLSX.utils.book_append_sheet(wb, ws, nombre);
   };
   hoja('A', 'Anexo A');
@@ -370,6 +458,7 @@ export async function exportarPDF({
   transferencias88 = [],
   cert88 = false,
   firmas = {},
+  firmasReceptoras = {},
 }) {
   const [{ jsPDF }, autoMod] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const autoTable = autoMod.default;
@@ -443,6 +532,21 @@ export async function exportarPDF({
     doc.setTextColor(30);
   };
 
+  // Párrafo de texto con ajuste de línea (notas y cláusulas de certificación).
+  const parrafo = (texto) => {
+    if (y > H - 80) {
+      doc.addPage();
+      y = 50;
+    }
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(60);
+    const lineas = doc.splitTextToSize(texto, W - 80);
+    doc.text(lineas, 40, y + 6);
+    y += lineas.length * 11 + 10;
+    doc.setTextColor(30);
+  };
+
   seccion(
     'Anexo A — Egresos No Financieros (denominador)',
     datosA(r),
@@ -453,7 +557,7 @@ export async function exportarPDF({
   seccion('Anexo C — Matriz de Seguimiento y Evaluación', datosC(r), [
     'Indicador (%) = (Gasto computable [B] / Egresos no financieros [A]) × 100 — Art. 10 Acuerdo MEF',
   ]);
-  if (sigadProyectos.length)
+  if (sigadProyectos.length) {
     seccion('Anexo D — Consistencia con SIGAD', datosD(r, sigadProyectos), [
       `Consistencia con la cédula (Art. 16): ${
         r.sigad.valido
@@ -461,11 +565,35 @@ export async function exportarPDF({
           : 'INCONSISTENTE — exceso en ' + (r.sigad.fasesExceso || []).join(', ')
       }.`,
     ]);
+    parrafo('Nota — Art. 15 y 16 del Acuerdo MEF-MEF-2026-0012-A: ' + NOTA_ART_15_16);
+  }
   if (r.tieneGrupo88) {
     seccion('Anexo E — Transferencias de Capital (Grupo 88)', datosE(r, transferencias88), [
       `Consistencia con la cédula (Grupo 88): ${r.consistente88 ? 'CONSISTENTE' : 'INCONSISTENTE'}.`,
       `Grupo 88: ${r.grupo88Computable ? 'computado' : 'no computado'} en el indicador.`,
     ]);
+    seccion(
+      'Comparación del Grupo 88 por fase del ciclo (cédula vs Anexo E)',
+      datosComp88(r),
+      ['Diferencia = desagregado − cédula. Un valor positivo indica inconsistencia en esa fase.'],
+      false
+    );
+    parrafo('Certificación del Art. 18: ' + textoCert18(config, transferencias88));
+    seccion(
+      'Firmas de la certificación (Art. 18)',
+      {
+        head: ['Firmante', 'Nombres y apellidos', 'Cargo', 'Entidad receptora'],
+        colFmt: ['text', 'text', 'text', 'text'],
+        body: firmas18(firmas, firmasReceptoras, transferencias88).map((s) => [
+          s.titulo,
+          s.nombre || '—',
+          s.cargo || '—',
+          s.entidad || '—',
+        ]),
+      },
+      [],
+      false
+    );
   }
 
   // Certificación y firmas de responsabilidad (en su propia página).
@@ -538,7 +666,7 @@ function tablaHTML(titulo, articulo, datos) {
 
 export function exportarHTMLImprimible(payload) {
   const w = window.open('', '_blank');
-  const { results: r, config, sigadProyectos = [], transferencias88 = [], firmas = {} } = payload;
+  const { results: r, config, sigadProyectos = [], transferencias88 = [], firmas = {}, firmasReceptoras = {} } = payload;
   const fc = r.faseClave;
 
   const firmasHTML = listaFirmas(firmas, r, config)
@@ -558,9 +686,19 @@ export function exportarHTMLImprimible(payload) {
     tablaHTML('Anexo B — Detalle del Gasto Computable', 'Art. 198.2 COOTAD · Art. 8 Acuerdo MEF', datosB(r)) +
     tablaHTML('Anexo C — Matriz de Seguimiento y Evaluación', 'Art. 198.3 COOTAD · Art. 9-10 Acuerdo MEF', datosC(r));
   if (sigadProyectos.length)
-    secciones += tablaHTML('Anexo D — Consistencia con SIGAD', 'Art. 15-16 Acuerdo MEF', datosD(r, sigadProyectos));
+    secciones +=
+      tablaHTML('Anexo D — Consistencia con SIGAD', 'Art. 15-16 Acuerdo MEF', datosD(r, sigadProyectos)) +
+      `<p class="clausula"><b>Nota — Art. 15 y 16:</b> ${NOTA_ART_15_16}</p>`;
   if (r.tieneGrupo88)
-    secciones += tablaHTML('Anexo E — Transferencias de Capital (Grupo 88)', 'Art. 17-18 Acuerdo MEF', datosE(r, transferencias88));
+    secciones +=
+      tablaHTML('Anexo E — Transferencias de Capital (Grupo 88)', 'Art. 17-18 Acuerdo MEF', datosE(r, transferencias88)) +
+      tablaHTML('Comparación del Grupo 88 por fase del ciclo (cédula vs Anexo E)', 'Diferencia = desagregado − cédula', datosComp88(r)) +
+      `<p class="clausula"><b>Certificación del Art. 18:</b> ${textoCert18(config, transferencias88)}</p>` +
+      tablaHTML('Firmas de la certificación (Art. 18)', 'Una por la máxima autoridad financiera del GAD y una por cada entidad receptora', {
+        head: ['Firmante', 'Nombres y apellidos', 'Cargo', 'Entidad receptora'],
+        colFmt: ['text', 'text', 'text', 'text'],
+        body: firmas18(firmas, firmasReceptoras, transferencias88).map((s) => [s.titulo, s.nombre || '—', s.cargo || '—', s.entidad || '—']),
+      });
 
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">
   <title>Anexo RAMP — ${config.nombreGAD || ''}</title>

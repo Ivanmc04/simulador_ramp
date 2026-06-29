@@ -127,6 +127,7 @@ export default function App() {
               transferencias88: presupuesto.transferencias88,
               cert88: presupuesto.cert88,
               firmas: presupuesto.firmas,
+              firmasReceptoras: presupuesto.firmasReceptoras,
             };
             return (
               <div className="flex gap-2">

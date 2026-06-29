@@ -25,6 +25,14 @@ const TXT = ['itemPresupuestario', 'entidadReceptora', 'finalidad'];
 // Anexo E — Desagregación de Transferencias o Donaciones de Capital (Grupo 88).
 // Art. 17-18 Acuerdo MEF. Si la certificación única no es válida, el Grupo 88
 // no se computa para el cumplimiento de la regla.
+const FASES_CICLO = [
+  ['inicial', 'Asignación Inicial'],
+  ['reformas', 'Reformas'],
+  ['codificado', 'Codificado'],
+  ['devengado', 'Devengado'],
+  ['pagado', 'Pagado'],
+];
+
 export default function AnexoE({ results, config, presupuesto }) {
   const {
     transferencias88,
@@ -33,6 +41,10 @@ export default function AnexoE({ results, config, presupuesto }) {
     removeTransferencia88,
     cert88,
     toggleCert88,
+    firmas,
+    updateFirma,
+    firmasReceptoras,
+    updateFirmaReceptora,
   } = presupuesto;
 
   const totalDevengadoReceptora = transferencias88.reduce(
@@ -40,6 +52,12 @@ export default function AnexoE({ results, config, presupuesto }) {
     0
   );
   const sinAplicacion = transferencias88.filter((t) => !t.aplicacion).length;
+  // Entidades receptoras distintas (para una firma por cada una — Art. 18).
+  const entidades = [
+    ...new Set(transferencias88.map((t) => (t.entidadReceptora || '').trim()).filter(Boolean)),
+  ];
+  // Aplicaciones distintas declaradas (para el texto de certificación).
+  const aplicaciones = [...new Set(transferencias88.map((t) => t.aplicacion).filter(Boolean))];
 
   // Coherencia presupuestaria de cada transferencia en todo el ciclo:
   // codificado ≥ devengado ≥ pagado.
@@ -95,7 +113,12 @@ export default function AnexoE({ results, config, presupuesto }) {
           <button
             className="btn-secondary"
             onClick={() =>
-              exportarAnexo('E', results, config, { transferencias88, cert88 })
+              exportarAnexo('E', results, config, {
+                transferencias88,
+                cert88,
+                firmas,
+                firmasReceptoras,
+              })
             }
           >
             Exportar Anexo E
@@ -239,24 +262,45 @@ export default function AnexoE({ results, config, presupuesto }) {
               {results.consistente88 ? 'CONSISTENTE' : 'INCONSISTENTE'}
             </Badge>
           </div>
-          <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
-            <div>
-              <div className="text-xs text-slate-500">
-                Grupo 88 en la cédula (codificado / devengado)
-              </div>
-              <div className="font-semibold">
-                {fmtUSD(results.grupo88.codificado)} / {fmtUSD(results.grupo88.devengado)}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs text-slate-500">
-                Anexo E desagregado (codificado / devengado)
-              </div>
-              <div className="font-semibold">
-                {fmtUSD(results.grupo88Desg.codificado)} / {fmtUSD(results.grupo88Desg.devengado)}
-              </div>
-            </div>
+          {/* Cuadro comparativo por fase del ciclo presupuestario (como Anexo D) */}
+          <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+            <table className="min-w-full text-sm">
+              <thead className="bg-slate-50 text-xs text-slate-500">
+                <tr>
+                  <th className="th text-left">Fase del ciclo</th>
+                  <th className="th text-right">Grupo 88 (cédula)</th>
+                  <th className="th text-right">Anexo E (desagregado)</th>
+                  <th className="th text-right">Diferencia</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {FASES_CICLO.map(([f, label]) => {
+                  const ced = results.grupo88[f] || 0;
+                  const des = results.grupo88Desg[f] || 0;
+                  const dif = des - ced;
+                  return (
+                    <tr key={f}>
+                      <td className="td">{label}</td>
+                      <td className="td text-right tabular-nums">{fmtUSD(ced)}</td>
+                      <td className="td text-right tabular-nums">{fmtUSD(des)}</td>
+                      <td
+                        className={`td text-right tabular-nums ${
+                          dif > 0.005 ? 'font-semibold text-rose-700' : 'text-slate-400'
+                        }`}
+                      >
+                        {fmtUSD(dif)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
+          <p className="mt-1.5 text-xs text-slate-500">
+            La <strong>diferencia</strong> es el desagregado del Anexo E menos el Grupo 88 de la
+            cédula. Un valor positivo (en rojo) indica que el detalle supera lo reportado en la
+            cédula en esa fase, lo cual es inconsistente.
+          </p>
           {!results.consistente88 && (
             <p className="mt-2 text-sm text-rose-700">
               El detalle del Anexo E supera el Grupo 88 de la cédula en:{' '}
@@ -345,16 +389,95 @@ export default function AnexoE({ results, config, presupuesto }) {
         </label>
 
         <p className="mt-2 text-xs text-slate-500">
-          Los firmantes (máxima autoridad financiera del GAD y de la entidad receptora) se
-          registran en el módulo <strong>“Firmas”</strong>.
+          El texto de la certificación y las firmas constan a continuación, en este mismo
+          formulario.
         </p>
 
         {!results.grupo88Computable && (
           <p className="mt-2 text-xs text-rose-700">
-            Mientras la certificación única no conste como válida, el monto del Grupo 88 (
+            Mientras la certificación no conste como válida, el monto del Grupo 88 (
             {fmtUSD(results.grupo88.devengado)} devengado) se excluye del numerador
             (Art. 18: las certificaciones que no incluyen la totalidad de las
             especificaciones no se consideran válidas).
+          </p>
+        )}
+      </div>
+
+      {/* Texto de certificación del Art. 18 + firmas (en el mismo formulario) */}
+      <div className="mt-4 card p-4">
+        <h3 className="text-sm font-semibold text-slate-700">
+          Certificación del Art. 18 — Acuerdo MEF-MEF-2026-0012-A
+        </h3>
+        <p className="mt-2 rounded-lg border border-ramp-200 bg-ramp-50 p-3 text-sm leading-relaxed text-slate-700">
+          En cumplimiento del <strong>Art. 18 del Acuerdo MEF-MEF-2026-0012-A</strong>, la máxima
+          autoridad financiera del Gobierno Autónomo Descentralizado{' '}
+          <strong>{config.nombreGAD || '—'}</strong> y la máxima autoridad financiera de{' '}
+          {entidades.length === 1 ? 'la entidad receptora' : 'cada entidad receptora'}{' '}
+          <strong>CERTIFICAN</strong> que el monto efectivamente devengado por{' '}
+          {entidades.length <= 1 ? 'la entidad receptora' : 'las entidades receptoras'} con cargo a
+          los recursos transferidos del Grupo 88 asciende a{' '}
+          <strong>{fmtUSD(totalDevengadoReceptora)}</strong>, aplicado en{' '}
+          <strong>
+            {aplicaciones.length
+              ? aplicaciones.join('; ').toLowerCase()
+              : '(especifique la aplicación de los recursos en la tabla)'}
+          </strong>
+          . Las certificaciones que no incluyan la totalidad de las especificaciones requeridas no
+          serán consideradas válidas y, en consecuencia, no serán tomadas en cuenta para efectos del
+          cómputo del cumplimiento.
+        </p>
+
+        <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Firmas de la certificación ({1 + entidades.length})
+        </h4>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          {/* Máxima autoridad financiera del GAD */}
+          <div className="rounded-lg border border-slate-200 p-3">
+            <div className="text-xs font-semibold text-ramp-900">
+              Máxima Autoridad Financiera del GAD
+            </div>
+            <div className="mt-2 grid gap-2">
+              <input
+                className="input"
+                placeholder="Nombres y apellidos"
+                value={firmas.financiera?.nombre || ''}
+                onChange={(e) => updateFirma('financiera', 'nombre', e.target.value)}
+              />
+              <input
+                className="input"
+                placeholder="Cargo"
+                value={firmas.financiera?.cargo || ''}
+                onChange={(e) => updateFirma('financiera', 'cargo', e.target.value)}
+              />
+            </div>
+          </div>
+          {/* Una firma por cada entidad receptora (Art. 18) */}
+          {entidades.map((ent) => (
+            <div key={ent} className="rounded-lg border border-slate-200 p-3">
+              <div className="text-xs font-semibold text-ramp-900">
+                Máx. Autoridad Financiera — {ent}
+              </div>
+              <div className="mt-2 grid gap-2">
+                <input
+                  className="input"
+                  placeholder="Nombres y apellidos"
+                  value={firmasReceptoras[ent]?.nombre || ''}
+                  onChange={(e) => updateFirmaReceptora(ent, 'nombre', e.target.value)}
+                />
+                <input
+                  className="input"
+                  placeholder="Cargo"
+                  value={firmasReceptoras[ent]?.cargo || ''}
+                  onChange={(e) => updateFirmaReceptora(ent, 'cargo', e.target.value)}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+        {entidades.length === 0 && (
+          <p className="mt-2 text-xs text-amber-700">
+            ⚠ Registre la <strong>entidad receptora</strong> en la tabla para habilitar su firma.
+            El Art. 18 exige una firma por cada entidad receptora.
           </p>
         )}
       </div>

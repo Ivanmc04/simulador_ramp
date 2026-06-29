@@ -148,8 +148,8 @@ export default function Dashboard({ results, config, presupuesto }) {
                 config,
                 sigadProyectos: presupuesto.sigadProyectos,
                 transferencias88: presupuesto.transferencias88,
-                cert88: presupuesto.cert88,
                 firmas: presupuesto.firmas,
+                firmasReceptoras: presupuesto.firmasReceptoras,
               })
             }
           >
@@ -163,8 +163,8 @@ export default function Dashboard({ results, config, presupuesto }) {
                 config,
                 sigadProyectos: presupuesto.sigadProyectos,
                 transferencias88: presupuesto.transferencias88,
-                cert88: presupuesto.cert88,
                 firmas: presupuesto.firmas,
+                firmasReceptoras: presupuesto.firmasReceptoras,
               })
             }
           >

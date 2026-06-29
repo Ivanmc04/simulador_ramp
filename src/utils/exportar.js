@@ -229,12 +229,23 @@ function textoNotaD(r) {
         `${(s.fasesExceso || []).join(', ')}. Debe corregirse (registrar o ajustar proyectos) antes de remitir el anexo.`;
 }
 
-// Espacios de firma del Art. 18: uno para la máxima autoridad financiera del GAD
-// y uno por cada entidad receptora (firma física; el nombre se escribe a mano).
-function firmas18(config, transferencias88 = []) {
-  const arr = [{ rol: 'Máxima Autoridad Financiera del GAD', entidad: config.nombreGAD || '—' }];
+// Firmas del Art. 18: la máxima autoridad financiera del GAD y una por cada
+// entidad receptora. Cada firma muestra el nombre, el cargo y la entidad (los
+// nombres se llenan en "Firmas de Responsabilidad").
+function firmas18(config, transferencias88 = [], firmas = {}, firmasReceptoras = {}) {
+  const arr = [
+    {
+      nombre: firmas.financiera?.nombre || '',
+      cargo: firmas.financiera?.cargo || '',
+      entidad: config.nombreGAD || '',
+    },
+  ];
   entidadesReceptoras(transferencias88).forEach((ent) =>
-    arr.push({ rol: 'Máx. Autoridad Financiera — Entidad Receptora', entidad: ent })
+    arr.push({
+      nombre: firmasReceptoras[ent]?.nombre || '',
+      cargo: firmasReceptoras[ent]?.cargo || '',
+      entidad: ent,
+    })
   );
   return arr;
 }
@@ -351,27 +362,26 @@ function bloqueFirmas(firmas, r, start, config) {
   return { filas, merges };
 }
 
-// Espacios de firma en blanco (para firma física) a partir de un arreglo
-// { rol, entidad }. Hasta 4 por fila; cada bloque = línea de firma + rol +
-// entidad. Devuelve las filas y los merges (relativos a 'start').
+// Firmas a partir de un arreglo { nombre, cargo, entidad }. Hasta 4 por fila;
+// cada bloque = línea de firma (con el nombre debajo) + cargo + entidad.
 function bloqueEspaciosFirma(arr, start) {
   const filas = [];
   const merges = [];
   const POR_FILA = 4;
   for (let off = 0; off < arr.length; off += POR_FILA) {
     const grupo = arr.slice(off, off + POR_FILA);
-    const r0 = start + filas.length; // fila de la línea de firma (absoluta)
-    const lineas = [];
-    const roles = [];
+    const r0 = start + filas.length; // fila del nombre (sobre la línea de firma)
+    const nombres = [];
+    const cargos = [];
     const ents = [];
     grupo.forEach((s, i) => {
       const c0 = i * 2;
-      lineas[c0] = celda(' ', ST.firmaNombre);
-      roles[c0] = celda(s.rol, ST.firmaRol);
+      nombres[c0] = celda(s.nombre || ' ', ST.firmaNombre);
+      cargos[c0] = celda(s.cargo || '', ST.firmaCargo);
       ents[c0] = celda(s.entidad || '', ST.firmaBase);
       for (let k = 0; k < 3; k++) merges.push({ s: { r: r0 + k, c: c0 }, e: { r: r0 + k, c: c0 + 1 } });
     });
-    filas.push(lineas, roles, ents, []);
+    filas.push(nombres, cargos, ents, []);
   }
   return { filas, merges };
 }
@@ -417,13 +427,12 @@ function construirHoja({ results: r, config, sigadProyectos = [], transferencias
   if ((!soloAnexo && r.tieneGrupo88) || soloAnexo === 'E') {
     add('Anexo E — Transferencias de Capital (Grupo 88)', 'Art. 17-18 Acuerdo MEF', datosE(r, transferencias88));
     add('Comparación del Grupo 88 por fase del ciclo (cédula vs Anexo E)', 'Diferencia = desagregado − cédula', datosComp88(r));
-    rows.push([celda('Certificación del Art. 18 — Acuerdo MEF-MEF-2026-0012-A', ST.seccion)]);
+    rows.push([celda('Certificación', ST.seccion)]);
     rows.push([celda(textoCert18(config, transferencias88), ST.clausula)]);
-    rows.push([
-      celda('Firmas (una por la máxima autoridad financiera del GAD y una por cada entidad receptora):', ST.sub),
-    ]);
     rows.push([]);
-    const fe = bloqueEspaciosFirma(firmas18(config, transferencias88), rows.length);
+    rows.push([celda('Firmas', ST.seccion)]);
+    rows.push([]);
+    const fe = bloqueEspaciosFirma(firmas18(config, transferencias88, firmas, firmasReceptoras), rows.length);
     fe.filas.forEach((x) => rows.push(x));
     merges.push(...fe.merges);
   }
@@ -481,7 +490,6 @@ export async function exportarPDF({
   config,
   sigadProyectos = [],
   transferencias88 = [],
-  cert88 = false,
   firmas = {},
   firmasReceptoras = {},
 }) {
@@ -565,12 +573,12 @@ export async function exportarPDF({
     doc.setTextColor(30);
   };
 
-  // Dibuja espacios de firma en blanco (línea + rol + entidad), hasta 3 por fila.
+  // Dibuja las firmas (línea + nombre + cargo + entidad), hasta 3 por fila.
   const dibujarEspaciosFirma = (arr) => {
     const POR_FILA = 3;
     for (let off = 0; off < arr.length; off += POR_FILA) {
       const grupo = arr.slice(off, off + POR_FILA);
-      if (y > H - 90) {
+      if (y > H - 100) {
         doc.addPage();
         y = 50;
       }
@@ -581,16 +589,16 @@ export async function exportarPDF({
         doc.setDrawColor(120);
         doc.line(x + 10, y, x + colW - 10, y);
         doc.setFontSize(8);
-        doc.setTextColor(40);
-        doc.text(s.rol, x + 10, y + 12, { maxWidth: colW - 20 });
-        if (s.entidad) {
-          doc.setFontSize(7.5);
-          doc.setTextColor(110);
-          doc.text(s.entidad, x + 10, y + 23, { maxWidth: colW - 20 });
-        }
+        doc.setTextColor(20);
+        doc.text(s.nombre || ' ', x + 10, y + 12, { maxWidth: colW - 20 });
+        doc.setFontSize(7.5);
+        doc.setTextColor(90);
+        if (s.cargo) doc.text(s.cargo, x + 10, y + 22, { maxWidth: colW - 20 });
+        doc.setTextColor(130);
+        if (s.entidad) doc.text(s.entidad, x + 10, y + 32, { maxWidth: colW - 20 });
         doc.setTextColor(30);
       });
-      y += 36;
+      y += 44;
     }
   };
 
@@ -626,7 +634,7 @@ export async function exportarPDF({
       ['Diferencia = desagregado − cédula. Un valor positivo indica inconsistencia en esa fase.'],
       false
     );
-    parrafo('Certificación del Art. 18: ' + textoCert18(config, transferencias88));
+    parrafo('Certificación: ' + textoCert18(config, transferencias88));
     if (y > H - 60) {
       doc.addPage();
       y = 50;
@@ -634,11 +642,11 @@ export async function exportarPDF({
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(9);
     doc.setTextColor(...AZUL_RGB);
-    doc.text('Firmas (una por la máxima autoridad financiera del GAD y una por cada entidad receptora)', 40, y + 4);
+    doc.text('Firmas', 40, y + 4);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(30);
     y += 10;
-    dibujarEspaciosFirma(firmas18(config, transferencias88));
+    dibujarEspaciosFirma(firmas18(config, transferencias88, firmas, firmasReceptoras));
   }
 
   // Certificación y firmas de responsabilidad (en su propia página).
@@ -738,13 +746,14 @@ export function exportarHTMLImprimible(payload) {
     secciones +=
       tablaHTML('Anexo E — Transferencias de Capital (Grupo 88)', 'Art. 17-18 Acuerdo MEF', datosE(r, transferencias88)) +
       tablaHTML('Comparación del Grupo 88 por fase del ciclo (cédula vs Anexo E)', 'Diferencia = desagregado − cédula', datosComp88(r)) +
-      `<p class="clausula"><b>Certificación del Art. 18:</b> ${textoCert18(config, transferencias88)}</p>` +
-      `<h2>Firmas de la certificación (Art. 18)</h2>` +
-      `<div class="sub">Una por la máxima autoridad financiera del GAD y una por cada entidad receptora.</div>` +
-      `<div class="firmas">${firmas18(config, transferencias88)
+      `<h2>Certificación</h2>` +
+      `<p class="clausula">${textoCert18(config, transferencias88)}</p>` +
+      `<h2>Firmas</h2>` +
+      `<div class="firmas">${firmas18(config, transferencias88, firmas, firmasReceptoras)
         .map(
           (s) => `<div class="firma"><div class="linea"></div>` +
-            `<div class="rol">${s.rol}</div>` +
+            `<div class="nombre">${s.nombre || '&nbsp;'}</div>` +
+            `<div class="cargo">${s.cargo || ''}</div>` +
             `<div class="base">${s.entidad || ''}</div></div>`
         )
         .join('')}</div>`;

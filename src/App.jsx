@@ -48,7 +48,6 @@ export default function App() {
     config,
     sigadProyectos: presupuesto.sigadProyectos,
     transferencias88: presupuesto.transferencias88,
-    cert88: presupuesto.cert88,
   });
 
   // Estados (colores) de cada módulo para los indicadores de la barra lateral.
@@ -125,8 +124,8 @@ export default function App() {
               config,
               sigadProyectos: presupuesto.sigadProyectos,
               transferencias88: presupuesto.transferencias88,
-              cert88: presupuesto.cert88,
               firmas: presupuesto.firmas,
+              firmasReceptoras: presupuesto.firmasReceptoras,
             };
             return (
               <div className="flex gap-2">

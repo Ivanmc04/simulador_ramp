@@ -39,8 +39,8 @@ export default function AnexoE({ results, config, presupuesto }) {
     addTransferencia88,
     updateTransferencia88,
     removeTransferencia88,
-    cert88,
-    toggleCert88,
+    firmas,
+    firmasReceptoras,
   } = presupuesto;
 
   const totalDevengadoReceptora = transferencias88.reduce(
@@ -54,6 +54,20 @@ export default function AnexoE({ results, config, presupuesto }) {
   ];
   // Aplicaciones distintas declaradas (para el texto de certificación).
   const aplicaciones = [...new Set(transferencias88.map((t) => t.aplicacion).filter(Boolean))];
+  // Firmantes de la certificación (Art. 18): máx. autoridad financiera del GAD +
+  // una por cada entidad receptora. Los nombres provienen de "Firmas".
+  const firmantes = [
+    {
+      nombre: firmas?.financiera?.nombre,
+      cargo: firmas?.financiera?.cargo,
+      entidad: config.nombreGAD,
+    },
+    ...entidades.map((ent) => ({
+      nombre: firmasReceptoras?.[ent]?.nombre,
+      cargo: firmasReceptoras?.[ent]?.cargo,
+      entidad: ent,
+    })),
+  ];
 
   // Coherencia presupuestaria de cada transferencia en todo el ciclo:
   // codificado ≥ devengado ≥ pagado.
@@ -108,7 +122,13 @@ export default function AnexoE({ results, config, presupuesto }) {
           </button>
           <button
             className="btn-secondary"
-            onClick={() => exportarAnexo('E', results, config, { transferencias88, cert88 })}
+            onClick={() =>
+              exportarAnexo('E', results, config, {
+                transferencias88,
+                firmas,
+                firmasReceptoras,
+              })
+            }
           >
             Exportar Anexo E
           </button>
@@ -306,12 +326,10 @@ export default function AnexoE({ results, config, presupuesto }) {
         </div>
       )}
 
-      {/* Certificación adicional (Art. 18) */}
+      {/* Certificación (Art. 18) */}
       <div className="mt-4 card p-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-700">
-            Certificación adicional obligatoria (Art. 18 Acuerdo MEF)
-          </h3>
+          <h3 className="text-sm font-semibold text-slate-700">Certificación</h3>
           <Badge tono={results.grupo88Computable ? 'verde' : 'rojo'}>
             {results.grupo88Computable ? 'Grupo 88 SE COMPUTA' : 'Grupo 88 NO SE COMPUTA'}
           </Badge>
@@ -354,50 +372,13 @@ export default function AnexoE({ results, config, presupuesto }) {
             <span>
               ⚠ Falta especificar la <strong>aplicación de los recursos</strong> (Art. 18) en{' '}
               {sinAplicacion} transferencia(s). Sin esa especificación la certificación no es válida
-              y el Grupo 88 no se computa, aunque marque la casilla.
+              y el Grupo 88 no se computa.
             </span>
           )}
         </div>
 
-        <label
-          className={`mt-3 flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm ${
-            cert88 ? 'border-emerald-300 bg-emerald-50' : 'border-slate-300 bg-slate-50'
-          }`}
-        >
-          <input
-            type="checkbox"
-            className="mt-0.5"
-            checked={!!cert88}
-            onChange={toggleCert88}
-          />
-          <span>
-            Declaro que la <strong>certificación adicional</strong> del Art. 18 se encuentra
-            debidamente suscrita por ambas máximas autoridades financieras (GAD y entidad
-            receptora) y se adjunta al anexo.
-          </span>
-        </label>
-
-        <p className="mt-2 text-xs text-slate-500">
-          El texto de la certificación y las firmas constan a continuación, en este mismo
-          formulario.
-        </p>
-
-        {!results.grupo88Computable && (
-          <p className="mt-2 text-xs text-rose-700">
-            Mientras la certificación no conste como válida, el monto del Grupo 88 (
-            {fmtUSD(results.grupo88.devengado)} devengado) se excluye del numerador
-            (Art. 18: las certificaciones que no incluyen la totalidad de las
-            especificaciones no se consideran válidas).
-          </p>
-        )}
-      </div>
-
-      {/* Texto de certificación del Art. 18 (con los nombres de las entidades) */}
-      <div className="mt-4 card p-4">
-        <h3 className="text-sm font-semibold text-slate-700">
-          Certificación del Art. 18 — Acuerdo MEF-MEF-2026-0012-A
-        </h3>
-        <p className="mt-2 rounded-lg border border-ramp-200 bg-ramp-50 p-3 text-sm leading-relaxed text-slate-700">
+        {/* Texto de la certificación, con el o los nombres de las entidades receptoras */}
+        <p className="mt-3 rounded-lg border border-ramp-200 bg-ramp-50 p-3 text-sm leading-relaxed text-slate-700">
           En cumplimiento del <strong>Art. 18 del Acuerdo MEF-MEF-2026-0012-A</strong>, la máxima
           autoridad financiera del Gobierno Autónomo Descentralizado{' '}
           <strong>{config.nombreGAD || '—'}</strong> y la máxima autoridad financiera{' '}
@@ -417,20 +398,38 @@ export default function AnexoE({ results, config, presupuesto }) {
           cómputo del cumplimiento.
         </p>
 
-        <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-          <strong>Firmas:</strong> en el documento exportado (Excel/PDF) se generan, en la misma
-          hoja de esta certificación, los <strong>espacios de firma</strong> en blanco — uno para la
-          máxima autoridad financiera del GAD y{' '}
-          <strong>uno por cada entidad receptora</strong> ({entidades.length} registrada
-          {entidades.length === 1 ? '' : 's'}
-          {entidades.length ? `: ${entidades.join(', ')}` : ''}) — para su firma física.
-          {entidades.length === 0 && (
-            <span className="text-amber-700">
-              {' '}
-              ⚠ Registre la entidad receptora en la tabla para generar su espacio de firma.
-            </span>
-          )}
+        {!results.grupo88Computable && (
+          <p className="mt-2 text-xs text-rose-700">
+            Mientras la certificación no conste como válida, el monto del Grupo 88 (
+            {fmtUSD(results.grupo88.devengado)} devengado) se excluye del numerador
+            (Art. 18: las certificaciones que no incluyen la totalidad de las
+            especificaciones no se consideran válidas).
+          </p>
+        )}
+      </div>
+
+      {/* Firmas (cargo, nombre y entidad). Los nombres se llenan en "Firmas de Responsabilidad". */}
+      <div className="mt-4 card p-4">
+        <h3 className="text-sm font-semibold text-slate-700">Firmas</h3>
+        <p className="mt-0.5 text-xs text-slate-500">
+          Los nombres y cargos se registran en el apartado{' '}
+          <strong>Firmas de Responsabilidad</strong> (incluidas las entidades receptoras).
+        </p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {firmantes.map((f, i) => (
+            <div key={i} className="rounded-lg border border-slate-200 p-3 text-sm">
+              <div className="border-b border-slate-300 pb-6" />
+              <div className="mt-1 font-semibold text-ramp-900">{f.nombre || '—'}</div>
+              <div className="text-xs text-slate-600">{f.cargo || '(cargo)'}</div>
+              <div className="text-xs text-slate-400">{f.entidad || '—'}</div>
+            </div>
+          ))}
         </div>
+        {entidades.length === 0 && (
+          <p className="mt-2 text-xs text-amber-700">
+            ⚠ Registre la <strong>entidad receptora</strong> en la tabla para habilitar su firma.
+          </p>
+        )}
       </div>
     </div>
   );

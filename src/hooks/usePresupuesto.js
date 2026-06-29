@@ -19,14 +19,9 @@ const PARTIDA_VACIA = () => ({
   pagado: 0,
 });
 
-// Art. 18 Acuerdo MEF: el Grupo 88 requiere UNA sola certificación adicional,
-// válida sólo si reúne la totalidad de las especificaciones exigidas.
-const CERT88_VACIO = false;
-
 // Firmas de responsabilidad exigidas por la normativa:
 //  · financiera → máxima autoridad financiera del GAD (Art. 6 Acuerdo MEF).
 //  · ejecutiva  → máxima autoridad ejecutiva del GAD (Art. 198.3 lit. d COOTAD).
-//  · receptora88→ máx. autoridad financiera de la entidad receptora (Art. 18, Grupo 88).
 const FIRMAS_VACIO = {
   financiera: { nombre: '', cargo: 'Director/a Financiero/a' },
   ejecutiva: { nombre: '', cargo: 'Alcalde / Prefecto' },
@@ -47,8 +42,10 @@ export function usePresupuesto() {
   const [partidas, setPartidas] = useState([]);
   const [sigadProyectos, setSigadProyectos] = useState([]);
   const [transferencias88, setTransferencias88] = useState([]);
-  const [cert88, setCert88] = useState(CERT88_VACIO);
   const [firmas, setFirmas] = useState(FIRMAS_VACIO);
+  // Art. 18: nombre y cargo de la máx. autoridad financiera de cada entidad
+  // receptora (clave = nombre de la entidad). Se llenan en "Firmas".
+  const [firmasReceptoras, setFirmasReceptoras] = useState({});
 
   // --- Partidas -------------------------------------------------------------
   const addPartida = useCallback(
@@ -155,10 +152,15 @@ export function usePresupuesto() {
     []
   );
 
-  const toggleCert88 = useCallback(() => setCert88((v) => !v), []);
-
   const updateFirma = useCallback((rol, campo, valor) => {
     setFirmas((prev) => ({ ...prev, [rol]: { ...prev[rol], [campo]: valor } }));
+  }, []);
+
+  const updateFirmaReceptora = useCallback((entidad, campo, valor) => {
+    setFirmasReceptoras((prev) => ({
+      ...prev,
+      [entidad]: { ...prev[entidad], [campo]: valor },
+    }));
   }, []);
 
   // --- Acciones globales ----------------------------------------------------
@@ -166,8 +168,8 @@ export function usePresupuesto() {
     setPartidas([]);
     setSigadProyectos([]);
     setTransferencias88([]);
-    setCert88(CERT88_VACIO);
     setFirmas(FIRMAS_VACIO);
+    setFirmasReceptoras({});
   }, []);
 
   return {
@@ -186,11 +188,10 @@ export function usePresupuesto() {
     addTransferencia88,
     updateTransferencia88,
     removeTransferencia88,
-    cert88,
-    toggleCert88,
-    setCert88,
     firmas,
     updateFirma,
+    firmasReceptoras,
+    updateFirmaReceptora,
     limpiarTodo,
   };
 }

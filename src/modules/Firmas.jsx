@@ -3,7 +3,8 @@ import { SectionTitle } from '../components/ui.jsx';
 
 // Firmas de responsabilidad exigidas por la normativa RAMP.
 // Estos datos se incorporan a los anexos exportados (Excel / PDF / impresión).
-// Las firmas de las entidades receptoras (Art. 18) se manejan en el Anexo E.
+// Cuando el Anexo E está habilitado (Grupo 88), aquí se llenan también los
+// nombres de la máxima autoridad financiera de cada entidad receptora (Art. 18).
 const ROLES = [
   {
     rol: 'financiera',
@@ -21,18 +22,18 @@ const ROLES = [
 
 // Tarjeta de una firma. Definida a nivel de módulo (NO dentro de Firmas) para que
 // React no la remonte en cada render (si se define en línea, el input pierde el foco).
-function Campo({ rol, titulo, base, cargoPlaceholder, firmas, updateFirma }) {
+function Campo({ titulo, base, cargoPlaceholder, nombre, cargo, onNombre, onCargo }) {
   return (
     <div className="card p-4">
       <div className="text-sm font-semibold text-ramp-900">{titulo}</div>
-      <p className="mt-0.5 text-xs text-slate-500">{base}</p>
+      {base && <p className="mt-0.5 text-xs text-slate-500">{base}</p>}
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div>
           <label className="label">Nombres y apellidos</label>
           <input
             className="input"
-            value={firmas[rol]?.nombre || ''}
-            onChange={(e) => updateFirma(rol, 'nombre', e.target.value)}
+            value={nombre || ''}
+            onChange={(e) => onNombre(e.target.value)}
             placeholder="Ej. Eco. Juan Carlos Gómez"
           />
         </div>
@@ -40,8 +41,8 @@ function Campo({ rol, titulo, base, cargoPlaceholder, firmas, updateFirma }) {
           <label className="label">Cargo</label>
           <input
             className="input"
-            value={firmas[rol]?.cargo || ''}
-            onChange={(e) => updateFirma(rol, 'cargo', e.target.value)}
+            value={cargo || ''}
+            onChange={(e) => onCargo(e.target.value)}
             placeholder={cargoPlaceholder}
           />
         </div>
@@ -50,14 +51,19 @@ function Campo({ rol, titulo, base, cargoPlaceholder, firmas, updateFirma }) {
   );
 }
 
-export default function Firmas({ presupuesto }) {
-  const { firmas, updateFirma } = presupuesto;
+export default function Firmas({ presupuesto, results }) {
+  const { firmas, updateFirma, firmasReceptoras, updateFirmaReceptora, transferencias88 } =
+    presupuesto;
+  // Entidades receptoras distintas registradas en el Anexo E (Art. 18).
+  const entidades = [
+    ...new Set(transferencias88.map((t) => (t.entidadReceptora || '').trim()).filter(Boolean)),
+  ];
 
   return (
     <div>
       <SectionTitle
         titulo="Firmas de Responsabilidad"
-        articulo="Art. 198.3 lit. d) COOTAD · Art. 6 Acuerdo MEF-MEF-2026-0012-A"
+        articulo="Art. 198.3 lit. d) COOTAD · Art. 6 y 18 Acuerdo MEF-MEF-2026-0012-A"
       />
       <p className="mb-4 max-w-3xl text-sm text-slate-600">
         La normativa exige que la información del anexo se respalde con la certificación de
@@ -81,15 +87,51 @@ export default function Firmas({ presupuesto }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {ROLES.map((r) => (
-          <Campo key={r.rol} {...r} firmas={firmas} updateFirma={updateFirma} />
+          <Campo
+            key={r.rol}
+            titulo={r.titulo}
+            base={r.base}
+            cargoPlaceholder={r.cargoPlaceholder}
+            nombre={firmas[r.rol]?.nombre}
+            cargo={firmas[r.rol]?.cargo}
+            onNombre={(v) => updateFirma(r.rol, 'nombre', v)}
+            onCargo={(v) => updateFirma(r.rol, 'cargo', v)}
+          />
         ))}
       </div>
 
-      <p className="mt-4 max-w-3xl text-xs text-slate-500">
-        Las firmas de la certificación del <strong>Art. 18</strong> (máxima autoridad financiera de
-        cada entidad receptora) se generan en el <strong>Anexo E</strong>, una por cada entidad
-        receptora registrada.
-      </p>
+      {/* Firmas de las entidades receptoras (Art. 18) — sólo si hay Grupo 88 */}
+      {results?.tieneGrupo88 && (
+        <div className="mt-6">
+          <h3 className="mb-1 text-sm font-semibold text-slate-700">
+            Firmas de las entidades receptoras (Art. 18)
+          </h3>
+          <p className="mb-3 max-w-3xl text-xs text-slate-500">
+            Una firma por cada entidad receptora registrada en el Anexo E. Estos nombres se
+            incorporan a la certificación del Anexo E exportado.
+          </p>
+          {entidades.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
+              Registre la <strong>entidad receptora</strong> en el Anexo E para habilitar su firma.
+            </div>
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-2">
+              {entidades.map((ent) => (
+                <Campo
+                  key={ent}
+                  titulo={ent}
+                  base="Máxima autoridad financiera de la entidad receptora — Art. 18 Acuerdo MEF-MEF-2026-0012-A"
+                  cargoPlaceholder="Ej. Gerente Financiero/a"
+                  nombre={firmasReceptoras[ent]?.nombre}
+                  cargo={firmasReceptoras[ent]?.cargo}
+                  onNombre={(v) => updateFirmaReceptora(ent, 'nombre', v)}
+                  onCargo={(v) => updateFirmaReceptora(ent, 'cargo', v)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

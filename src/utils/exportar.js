@@ -29,30 +29,16 @@ const CERT_ART6 =
   'Las autoridades que suscriben, en ejercicio de nuestras competencias y bajo nuestra responsabilidad, declaramos y certificamos que la información contenida en el presente anexo es íntegra, consistente y veraz, y guarda correspondencia con las cédulas presupuestarias y los registros de los sistemas financieros institucionales del Gobierno Autónomo Descentralizado.';
 
 // --- Firmas de responsabilidad (lista común a PDF/HTML/Excel) -----------------
+// Estandarizadas igual que las firmas del Anexo E: cada firma muestra el nombre,
+// el cargo y la entidad (el propio GAD). El rol —financiera o ejecutiva— se
+// distingue por el cargo que registra el usuario, no por una etiqueta fija.
+// Las firmas de las entidades receptoras (Art. 18) NO van aquí: constan en el
+// Anexo E (con su certificación), una por cada entidad receptora.
 function listaFirmas(firmas = {}, results, config = {}) {
-  const arr = [
-    {
-      titulo: 'Máxima Autoridad Financiera del GAD',
-      base: 'Art. 6 Acuerdo MEF',
-      f: firmas.financiera,
-      cargo: firmas.financiera?.cargo || '',
-    },
-    {
-      titulo: 'Máxima Autoridad Ejecutiva del GAD',
-      base: 'Art. 198.3 lit. d) COOTAD',
-      f: firmas.ejecutiva,
-      cargo: firmas.ejecutiva?.cargo || '',
-    },
+  return [
+    { nombre: firmas.financiera?.nombre || '', cargo: firmas.financiera?.cargo || '', entidad: config.nombreGAD || '' },
+    { nombre: firmas.ejecutiva?.nombre || '', cargo: firmas.ejecutiva?.cargo || '', entidad: config.nombreGAD || '' },
   ];
-  // Las firmas de las entidades receptoras (Art. 18) NO van aquí: constan en el
-  // Anexo E (con su certificación), una por cada entidad receptora.
-  return arr.map((x) => ({
-    titulo: x.titulo,
-    base: x.base,
-    nombre: x.f?.nombre || '',
-    cargo: x.cargo,
-    entidad: x.f?.entidad || '',
-  }));
 }
 
 // =============================================================================
@@ -262,12 +248,33 @@ const aUSD = ({ head, body, colFmt }) => ({
 const NUMFMT = { usd: '"$"#,##0.00', pct1: '0.0"%"', pct0: '0"%"' };
 const borde = { style: 'thin', color: { rgb: 'CBD5E1' } };
 const BORDES = { top: borde, bottom: borde, left: borde, right: borde };
+const AZUL_MED = '4B4FB5';
 const ST = {
   titulo: { font: { bold: true, sz: 14, color: { rgb: AZUL_HEX } } },
+  // Bandas de cabecera (celda combinada A:J con relleno).
+  tituloBand: {
+    font: { bold: true, sz: 15, color: { rgb: 'FFFFFF' } },
+    fill: { patternType: 'solid', fgColor: { rgb: AZUL_HEX } },
+    alignment: { vertical: 'center', horizontal: 'left', indent: 1 },
+  },
+  subBand: {
+    font: { sz: 9.5, color: { rgb: 'FFFFFF' } },
+    fill: { patternType: 'solid', fgColor: { rgb: AZUL_MED } },
+    alignment: { vertical: 'center', horizontal: 'left', indent: 1 },
+  },
   sub: { font: { sz: 9, color: { rgb: '64748B' } } },
   meta: { font: { sz: 10, color: { rgb: '1E293B' } } },
   metaBold: { font: { sz: 10, bold: true, color: { rgb: '334155' } } },
+  kpiLabel: { font: { sz: 9, color: { rgb: '64748B' } }, alignment: { vertical: 'center' } },
+  kpiNum: { font: { bold: true, sz: 12, color: { rgb: AZUL_HEX } }, alignment: { vertical: 'center' } },
   seccion: { font: { bold: true, sz: 11, color: { rgb: AZUL_HEX } } },
+  // Banda de sección (celda combinada A:J con relleno claro y filete inferior).
+  seccionBand: {
+    font: { bold: true, sz: 11, color: { rgb: AZUL_HEX } },
+    fill: { patternType: 'solid', fgColor: { rgb: 'EEF0FB' } },
+    alignment: { vertical: 'center', indent: 1 },
+    border: { bottom: { style: 'medium', color: { rgb: AZUL_HEX } } },
+  },
   th: {
     font: { bold: true, color: { rgb: 'FFFFFF' } },
     fill: { patternType: 'solid', fgColor: { rgb: AZUL_HEX } },
@@ -285,7 +292,6 @@ const ST = {
   clausula: { font: { sz: 8.5, color: { rgb: '475569' } } },
   firmaNombre: { font: { bold: true, sz: 10 }, alignment: { horizontal: 'center' }, border: { top: { style: 'thin', color: { rgb: '475569' } } } },
   firmaCargo: { font: { sz: 9, color: { rgb: '475569' } }, alignment: { horizontal: 'center' } },
-  firmaRol: { font: { sz: 8.5 }, alignment: { horizontal: 'center', wrapText: true } },
   firmaBase: { font: { sz: 8, color: { rgb: '94A3B8' } }, alignment: { horizontal: 'center', wrapText: true } },
 };
 
@@ -300,14 +306,41 @@ function bloqueEncabezado(config, r) {
   const corte = CORTES[config.corte]?.label || config.corte;
   // El indicador/umbral/estado se reporta en el Anexo C, no en el encabezado.
   return [
-    [celda('Anexo de Cumplimiento — Regla de Asignación Mínima Prioritaria', ST.titulo)],
-    [celda('Art. 198.1–198.6 COOTAD · D.E. 392 · Acuerdo MEF-MEF-2026-0012-A', ST.sub)],
+    [celda('Anexo de Cumplimiento — Regla de Asignación Mínima Prioritaria', ST.tituloBand)],
+    [celda('Art. 198.1–198.6 COOTAD · D.E. 392 · Acuerdo MEF-MEF-2026-0012-A', ST.subBand)],
     [],
     [celda('GAD:', ST.metaBold), celda(config.nombreGAD || '—', ST.meta), null, celda('Tipo:', ST.metaBold), celda(config.tipo || '—', ST.meta)],
     [celda('Ejercicio:', ST.metaBold), celda(String(config.anio), ST.meta), null, celda('Corte:', ST.metaBold), celda(corte, ST.meta)],
     [celda('Generado:', ST.metaBold), celda(fmtFecha(), ST.meta)],
     [],
+    // Cifras ejecutivas (fase devengado): denominador [A] y numerador [B].
+    [
+      celda('Egresos no financieros [A]', ST.kpiLabel),
+      celda(r?.anexoA?.computable?.devengado || 0, ST.kpiNum, NUMFMT.usd),
+      null,
+      celda('Gasto computable de inversión [B]', ST.kpiLabel),
+      celda(r?.anexoB?.total?.devengado || 0, ST.kpiNum, NUMFMT.usd),
+    ],
+    [],
   ];
+}
+
+// Decora la hoja: combina las bandas de título/subtítulo/sección (A:J) y fija
+// alturas de fila para un acabado más ejecutivo. Devuelve merges + alturas.
+function decorarHoja(rows) {
+  const merges = [];
+  const rowsH = [];
+  rows.forEach((row, r) => {
+    if (!row) return;
+    const c0 = row[0];
+    if (c0 && (c0.s === ST.tituloBand || c0.s === ST.subBand || c0.s === ST.seccion)) {
+      if (c0.s === ST.seccion) c0.s = ST.seccionBand;
+      merges.push({ s: { r, c: 0 }, e: { r, c: 9 } });
+      rowsH[r] = { hpt: c0.s === ST.tituloBand ? 26 : c0.s === ST.subBand ? 16 : 20 };
+    }
+    if (row.some((c) => c && c.s === ST.th)) rowsH[r] = { hpt: 24 };
+  });
+  return { merges, rowsH };
 }
 
 function bloqueTabla(titulo, articulo, { head, body, colFmt }) {
@@ -337,29 +370,17 @@ function bloqueTabla(titulo, articulo, { head, body, colFmt }) {
 }
 
 function bloqueFirmas(firmas, r, start, config) {
-  const arr = listaFirmas(firmas, r, config);
+  // Mismo formato de firma que el Anexo E: nombre, cargo y entidad (sin la
+  // etiqueta "Máxima Autoridad").
   const filas = [
     [celda('Certificación y Firmas de Responsabilidad', ST.seccion)],
     [celda('Art. 198.3 lit. d) COOTAD · Art. 6 Acuerdo MEF-MEF-2026-0012-A', ST.sub)],
     [celda(CERT_ART6, ST.clausula)],
+    [],
   ];
-  filas.push([], []);
-  const baseRow = start + filas.length; // fila de nombres (absoluta)
-  const nombres = [];
-  const cargos = [];
-  const roles = [];
-  const bases = [];
-  const merges = [];
-  arr.forEach((s, i) => {
-    const c0 = i * 2;
-    nombres[c0] = celda(s.nombre || ' ', ST.firmaNombre);
-    cargos[c0] = celda(s.cargo || '', ST.firmaCargo);
-    roles[c0] = celda(s.titulo, ST.firmaRol);
-    bases[c0] = celda(s.base + (s.entidad ? ' · ' + s.entidad : ''), ST.firmaBase);
-    for (let k = 0; k < 4; k++) merges.push({ s: { r: baseRow + k, c: c0 }, e: { r: baseRow + k, c: c0 + 1 } });
-  });
-  filas.push(nombres, cargos, roles, bases);
-  return { filas, merges };
+  const fe = bloqueEspaciosFirma(listaFirmas(firmas, r, config), start + filas.length);
+  fe.filas.forEach((x) => filas.push(x));
+  return { filas, merges: fe.merges };
 }
 
 // Firmas a partir de un arreglo { nombre, cargo, entidad }. Hasta 4 por fila;
@@ -386,7 +407,7 @@ function bloqueEspaciosFirma(arr, start) {
   return { filas, merges };
 }
 
-function rowsToSheet(rows, cols, merges) {
+function rowsToSheet(rows, cols, merges, rowsH) {
   const ws = {};
   let maxC = 0;
   rows.forEach((row, r) => {
@@ -399,6 +420,7 @@ function rowsToSheet(rows, cols, merges) {
   ws['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(0, rows.length - 1), c: Math.max(maxC, 7) } });
   ws['!cols'] = cols;
   if (merges?.length) ws['!merges'] = merges;
+  if (rowsH?.length) ws['!rows'] = rowsH;
   return ws;
 }
 
@@ -442,7 +464,9 @@ function construirHoja({ results: r, config, sigadProyectos = [], transferencias
     filas.forEach((x) => rows.push(x));
     merges.push(...m);
   }
-  return rowsToSheet(rows, COLS_DOC, merges);
+  const dec = decorarHoja(rows);
+  merges.push(...dec.merges);
+  return rowsToSheet(rows, COLS_DOC, merges, dec.rowsH);
 }
 
 function nombreArchivo(config, sufijo, ext = 'xlsx') {
@@ -494,59 +518,131 @@ export async function exportarPDF({
   firmasReceptoras = {},
 }) {
   const [{ jsPDF }, autoMod] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
-  const autoTable = autoMod.default;
+  // Interop ESM/CJS: en el bundle del navegador la función es autoMod.default;
+  // bajo Node ESM queda anidada en autoMod.default.default.
+  const autoTable = typeof autoMod.default === 'function' ? autoMod.default : autoMod.default.default;
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.setTextColor(...AZUL_RGB);
-  doc.text('Anexo de Cumplimiento — Regla de Asignación Mínima Prioritaria', 40, 40);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(90);
-  doc.text('Art. 198.1–198.6 COOTAD · D.E. 392 · Acuerdo MEF-MEF-2026-0012-A', 40, 54);
-
-  doc.setFontSize(9);
-  doc.setTextColor(30);
-  doc.text(
-    `GAD: ${config.nombreGAD || '—'}    Tipo: ${config.tipo}    Ejercicio: ${config.anio}    Corte: ${
-      CORTES[config.corte]?.label || config.corte
-    }    Generado: ${fmtFecha()}`,
-    40,
-    74
-  );
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(30);
-
-  // El indicador/umbral/estado se reporta en el Anexo C, no en el encabezado.
-  let y = 82;
-  // Cada anexo inicia en su propia página (nuevaPagina = true). El primero (A)
-  // continúa en la página de portada/encabezado.
-  const seccion = (titulo, datos, foot = [], nuevaPagina = true) => {
-    if (nuevaPagina) {
-      doc.addPage();
-      y = 50;
-    } else if (y > H - 130) {
-      doc.addPage();
-      y = 50;
-    }
-    const t = aUSD(datos);
+  // Banda azul de portada (página 1): título en blanco sobre fondo institucional.
+  const bandaPortada = () => {
+    doc.setFillColor(...AZUL_RGB);
+    doc.rect(0, 0, W, 60, 'F');
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
+    doc.setFontSize(15);
+    doc.setTextColor(255, 255, 255);
+    doc.text('Anexo de Cumplimiento — Regla de Asignación Mínima Prioritaria', 40, 28);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(214, 216, 244);
+    doc.text('Art. 198.1–198.6 COOTAD · D.E. 392 · Acuerdo MEF-MEF-2026-0012-A', 40, 46);
+  };
+  // Cabecera compacta en páginas siguientes: barra delgada con título + GAD.
+  const headerCompacto = () => {
+    doc.setFillColor(...AZUL_RGB);
+    doc.rect(0, 0, W, 30, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9);
+    doc.setTextColor(255, 255, 255);
+    doc.text('Anexo de Cumplimiento — RAMP', 40, 19);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(214, 216, 244);
+    doc.text(config.nombreGAD || '', W - 40, 19, { align: 'right' });
+  };
+  const nuevaPag = () => {
+    doc.addPage();
+    headerCompacto();
+    y = 46;
+  };
+  // Título de sección con barra de acento azul a la izquierda.
+  const tituloSeccion = (titulo) => {
+    doc.setFillColor(...AZUL_RGB);
+    doc.rect(40, y + 4, 4, 13, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
     doc.setTextColor(...AZUL_RGB);
-    doc.text(titulo, 40, y + 16);
+    doc.text(titulo, 51, y + 15);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(30);
+  };
+
+  bandaPortada();
+  // Franja de metadatos.
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(60);
+  doc.text(
+    `GAD: ${config.nombreGAD || '—'}     Tipo: ${config.tipo}     Ejercicio: ${config.anio}     Corte: ${
+      CORTES[config.corte]?.label || config.corte
+    }     Generado: ${fmtFecha()}`,
+    40,
+    80
+  );
+
+  // Tarjetas ejecutivas (fase devengado): [A] egresos y [B] gasto computable.
+  let y = 94;
+  const tarjetas = [
+    { label: 'Egresos no financieros [A]', val: fmtUSD(r.anexoA.computable.devengado) },
+    { label: 'Gasto computable de inversión [B]', val: fmtUSD(r.anexoB.total.devengado) },
+  ];
+  const cardW = (W - 80 - 16) / 2;
+  tarjetas.forEach((c, i) => {
+    const x = 40 + i * (cardW + 16);
+    doc.setFillColor(243, 244, 251);
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.5);
+    doc.roundedRect(x, y, cardW, 48, 5, 5, 'FD');
+    doc.setFillColor(...AZUL_RGB);
+    doc.rect(x, y, 4, 48, 'F');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(c.label, x + 16, y + 18);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.setTextColor(...AZUL_RGB);
+    doc.text(c.val, x + 16, y + 38);
+  });
+  y = y + 48 + 14;
+
+  // Cada anexo inicia en su propia página (nuevaPagina = true). El primero (A)
+  // continúa en la página de portada.
+  const seccion = (titulo, datos, foot = [], nuevaPagina = true) => {
+    if (nuevaPagina) nuevaPag();
+    else if (y > H - 150) nuevaPag();
+    tituloSeccion(titulo);
+    const t = aUSD(datos);
+    const colStyles = {};
+    datos.colFmt.forEach((f, i) => {
+      if (f === 'usd' || f === 'pct1' || f === 'pct0') colStyles[i] = { halign: 'right' };
+      else if (f === 'estado') colStyles[i] = { halign: 'center' };
+    });
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(30);
     autoTable(doc, {
       startY: y + 22,
       head: [t.head],
       body: t.body,
-      margin: { left: 40, right: 40 },
-      styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak' },
-      headStyles: { fillColor: AZUL_RGB, textColor: 255, fontStyle: 'bold' },
+      margin: { left: 40, right: 40, bottom: 36 },
+      theme: 'grid',
+      styles: { fontSize: 8, cellPadding: 4, overflow: 'linebreak', lineColor: [226, 232, 240], lineWidth: 0.5, textColor: [30, 41, 59] },
+      headStyles: { fillColor: AZUL_RGB, textColor: 255, fontStyle: 'bold', halign: 'center', valign: 'middle', lineColor: AZUL_RGB },
       alternateRowStyles: { fillColor: [243, 244, 251] },
+      columnStyles: colStyles,
+      didParseCell: (d) => {
+        if (d.section !== 'body') return;
+        if (/^\[|^TOTAL/i.test(String(d.row.raw[0] || ''))) {
+          d.cell.styles.fontStyle = 'bold';
+          d.cell.styles.fillColor = [221, 224, 246];
+          d.cell.styles.textColor = [26, 31, 87];
+        }
+        if (datos.colFmt[d.column.index] === 'estado') {
+          d.cell.styles.fontStyle = 'bold';
+          d.cell.styles.textColor = d.cell.raw === 'CUMPLE' ? [21, 128, 61] : [185, 28, 28];
+        }
+      },
     });
     y = doc.lastAutoTable.finalY + 12;
     foot.forEach((line) => {
@@ -560,10 +656,7 @@ export async function exportarPDF({
 
   // Párrafo de texto con ajuste de línea (notas y cláusulas de certificación).
   const parrafo = (texto) => {
-    if (y > H - 80) {
-      doc.addPage();
-      y = 50;
-    }
+    if (y > H - 80) nuevaPag();
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
     doc.setTextColor(60);
@@ -578,10 +671,7 @@ export async function exportarPDF({
     const POR_FILA = 3;
     for (let off = 0; off < arr.length; off += POR_FILA) {
       const grupo = arr.slice(off, off + POR_FILA);
-      if (y > H - 100) {
-        doc.addPage();
-        y = 50;
-      }
+      if (y > H - 100) nuevaPag();
       y += 34; // espacio para firmar sobre la línea
       const colW = (W - 80) / grupo.length;
       grupo.forEach((s, i) => {
@@ -635,70 +725,40 @@ export async function exportarPDF({
       false
     );
     parrafo('Certificación: ' + textoCert18(config, transferencias88));
-    if (y > H - 60) {
-      doc.addPage();
-      y = 50;
-    }
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.setTextColor(...AZUL_RGB);
-    doc.text('Firmas', 40, y + 4);
-    doc.setFont('helvetica', 'normal');
-    doc.setTextColor(30);
-    y += 10;
+    if (y > H - 60) nuevaPag();
+    tituloSeccion('Firmas');
+    y += 8;
     dibujarEspaciosFirma(firmas18(config, transferencias88, firmas, firmasReceptoras));
   }
 
   // Certificación y firmas de responsabilidad (en su propia página).
   const firmasArr = listaFirmas(firmas, r, config);
-  doc.addPage();
-  y = 50;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.setTextColor(...AZUL_RGB);
-  doc.text('Certificación y Firmas de Responsabilidad', 40, y + 16);
-  y += 28;
+  nuevaPag();
+  tituloSeccion('Certificación y Firmas de Responsabilidad');
+  y += 22;
 
   // Cláusula de certificación general (Art. 6). La del Art. 18 consta en el Anexo E.
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
+  doc.setFontSize(8.5);
   doc.setTextColor(70);
-  const clausulas = [CERT_ART6];
-  clausulas.forEach((cl) => {
-    const lineas = doc.splitTextToSize(cl, W - 80);
-    if (y > H - 90) {
-      doc.addPage();
-      y = 50;
-    }
-    doc.text(lineas, 40, y);
-    y += lineas.length * 10 + 4;
-  });
-
+  const lineas = doc.splitTextToSize(CERT_ART6, W - 80);
+  doc.text(lineas, 40, y);
+  y += lineas.length * 11 + 6;
   doc.setTextColor(30);
-  y += 22;
-  const colW = (W - 80) / firmasArr.length;
-  firmasArr.forEach((s, i) => {
-    const x = 40 + i * colW;
-    doc.setDrawColor(120);
-    doc.line(x + 10, y, x + colW - 10, y);
-    doc.setFontSize(8.5);
-    doc.setTextColor(20);
-    doc.text(s.nombre || '__________________', x + 10, y + 14, { maxWidth: colW - 20 });
-    doc.setTextColor(90);
-    doc.setFontSize(7.5);
-    doc.text(s.cargo || '', x + 10, y + 26, { maxWidth: colW - 20 });
-    doc.text(s.titulo, x + 10, y + 38, { maxWidth: colW - 20 });
-    doc.setTextColor(140);
-    doc.text(s.base, x + 10, y + 56, { maxWidth: colW - 20 });
-    if (s.entidad) doc.text(s.entidad, x + 10, y + 68, { maxWidth: colW - 20 });
-  });
+  dibujarEspaciosFirma(firmasArr);
 
+  // Pie de página en todas las hojas: filete + GAD/ejercicio + numeración.
   const total = doc.internal.getNumberOfPages();
   for (let i = 1; i <= total; i++) {
     doc.setPage(i);
+    doc.setDrawColor(226, 232, 240);
+    doc.setLineWidth(0.5);
+    doc.line(40, H - 26, W - 40, H - 26);
+    doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.5);
     doc.setTextColor(150);
-    doc.text(`Página ${i} de ${total}`, W - 90, H - 16);
+    doc.text(`${config.nombreGAD || ''} · RAMP ${config.anio}`, 40, H - 14);
+    doc.text(`Página ${i} de ${total}`, W - 40, H - 14, { align: 'right' });
   }
 
   doc.save(nombreArchivo(config, '_Anexos', 'pdf'));
@@ -707,31 +767,43 @@ export async function exportarPDF({
 // =============================================================================
 //  HTML imprimible (Imprimir → Guardar como PDF) — sin logo ni marca COMAGA
 // =============================================================================
+const esNumFmt = (f) => f === 'usd' || f === 'pct1' || f === 'pct0';
 function tablaHTML(titulo, articulo, datos) {
   const { head, body } = aUSD(datos);
-  const ths = head.map((h, i) => `<th class="${i >= 2 ? 'n' : ''}">${h}</th>`).join('');
+  const ths = head.map((h, i) => `<th class="${esNumFmt(datos.colFmt[i]) ? 'n' : ''}">${h}</th>`).join('');
   const trs = body
-    .map((row) => `<tr>${row.map((c, i) => `<td class="${i >= 2 ? 'n' : ''}">${c}</td>`).join('')}</tr>`)
+    .map((row) => {
+      const esTotal = /^\[|^TOTAL/i.test(String(row[0] || ''));
+      const tds = row
+        .map((c, i) => {
+          const f = datos.colFmt[i];
+          const cls = esNumFmt(f) ? 'n' : f === 'estado' ? (c === 'CUMPLE' ? 'ok center' : 'bad center') : '';
+          return `<td class="${cls}">${c}</td>`;
+        })
+        .join('');
+      return `<tr class="${esTotal ? 'tot' : ''}">${tds}</tr>`;
+    })
     .join('');
-  return `<h2>${titulo}</h2><div class="sub">${articulo}</div>
-    <table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
+  return `<section class="anexo"><h2>${titulo}</h2><div class="sub">${articulo}</div>
+    <div class="tablewrap"><table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table></div></section>`;
 }
+
+// Bloque de firmas HTML reutilizable (nombre / cargo / entidad).
+const firmasHTMLde = (arr) =>
+  `<div class="firmas">${arr
+    .map(
+      (s) => `<div class="firma"><div class="linea"></div>` +
+        `<div class="nombre">${s.nombre || '&nbsp;'}</div>` +
+        `<div class="cargo">${s.cargo || ''}</div>` +
+        `<div class="ent">${s.entidad || ''}</div></div>`
+    )
+    .join('')}</div>`;
 
 export function exportarHTMLImprimible(payload) {
   const w = window.open('', '_blank');
   const { results: r, config, sigadProyectos = [], transferencias88 = [], firmas = {}, firmasReceptoras = {} } = payload;
 
-  const firmasHTML = listaFirmas(firmas, r, config)
-    .map(
-      (s) => `<div class="firma">
-        <div class="linea"></div>
-        <div class="nombre">${s.nombre || '&nbsp;'}</div>
-        <div class="cargo">${s.cargo || ''}</div>
-        <div class="rol">${s.titulo}</div>
-        <div class="base">${s.base}${s.entidad ? ' · ' + s.entidad : ''}</div>
-      </div>`
-    )
-    .join('');
+  const firmasHTML = firmasHTMLde(listaFirmas(firmas, r, config));
 
   let secciones =
     tablaHTML('Anexo A — Egresos No Financieros', 'Art. 198.1 COOTAD · Art. 7 Acuerdo MEF', datosA(r)) +
@@ -749,55 +821,61 @@ export function exportarHTMLImprimible(payload) {
       `<h2>Certificación</h2>` +
       `<p class="clausula">${textoCert18(config, transferencias88)}</p>` +
       `<h2>Firmas</h2>` +
-      `<div class="firmas">${firmas18(config, transferencias88, firmas, firmasReceptoras)
-        .map(
-          (s) => `<div class="firma"><div class="linea"></div>` +
-            `<div class="nombre">${s.nombre || '&nbsp;'}</div>` +
-            `<div class="cargo">${s.cargo || ''}</div>` +
-            `<div class="base">${s.entidad || ''}</div></div>`
-        )
-        .join('')}</div>`;
+      firmasHTMLde(firmas18(config, transferencias88, firmas, firmasReceptoras));
 
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8">
   <title>Anexo RAMP — ${config.nombreGAD || ''}</title>
   <style>
-    *{box-sizing:border-box;} body{font-family:Arial,Helvetica,sans-serif;color:#1e293b;margin:28px;}
-    h1{font-size:16px;margin:0;color:#1a1f57;} h2{font-size:13px;color:#2e3192;margin:20px 0 2px;}
-    header{border-bottom:2px solid #2e3192;padding-bottom:10px;}
-    .sub{color:#64748b;font-size:11px;margin-bottom:4px;}
-    .meta{font-size:11px;margin:10px 0;} .meta b{color:#334155;}
-    .kpi{display:flex;gap:10px;margin:12px 0;flex-wrap:wrap;}
-    .kpi div{border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;font-size:11px;min-width:150px;}
-    .kpi b{display:block;font-size:16px;margin-top:2px;}
-    table{border-collapse:collapse;width:100%;margin-top:4px;font-size:10.5px;}
-    th,td{border:1px solid #cbd5e1;padding:4px 6px;text-align:left;} th{background:#2e3192;color:#fff;}
-    td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;} tbody tr:nth-child(even){background:#f3f4fb;}
+    :root{--azul:#2e3192;--azul-d:#1a1f57;--azul-med:#4b4fb5;--tinta:#1e293b;--gris:#64748b;--linea:#e2e8f0;--zebra:#f5f6fc;}
+    *{box-sizing:border-box;}
+    body{font-family:'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:var(--tinta);margin:0;padding:0 28px 40px;font-size:12px;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+    header{background:linear-gradient(110deg,var(--azul) 0%,var(--azul-med) 100%);color:#fff;margin:0 -28px 0;padding:22px 28px;}
+    h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.2px;}
+    header .sub{color:#dfe1f6;font-size:11px;margin-top:4px;}
+    h2{font-size:13.5px;color:var(--azul);margin:26px 0 4px;padding-left:10px;border-left:4px solid var(--azul);line-height:1.1;}
+    .anexo{break-inside:avoid;}
+    .sub{color:var(--gris);font-size:10.5px;margin-bottom:6px;}
+    .meta{font-size:11px;margin:14px 0 4px;color:#334155;} .meta b{color:var(--azul-d);}
+    .meta span{display:inline-block;margin-right:18px;}
+    .kpi{display:flex;gap:14px;margin:14px 0 4px;flex-wrap:wrap;}
+    .kpi .card{flex:1;min-width:220px;border:1px solid var(--linea);border-left:4px solid var(--azul);border-radius:10px;padding:12px 16px;background:#fbfbfe;box-shadow:0 1px 2px rgba(15,23,42,.05);}
+    .kpi .lbl{font-size:10.5px;color:var(--gris);} .kpi .val{font-size:20px;font-weight:700;color:var(--azul);margin-top:3px;font-variant-numeric:tabular-nums;}
+    .tablewrap{border:1px solid var(--linea);border-radius:10px;overflow:hidden;margin-top:6px;box-shadow:0 1px 2px rgba(15,23,42,.04);}
+    table{border-collapse:collapse;width:100%;font-size:10.5px;}
+    th,td{padding:6px 9px;text-align:left;border-bottom:1px solid var(--linea);}
+    th{background:var(--azul);color:#fff;font-weight:600;border-bottom:0;text-align:center;}
+    th:first-child,td:first-child{text-align:left;}
+    td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;} td.center{text-align:center;}
+    tbody tr:nth-child(even){background:var(--zebra);}
+    tbody tr.tot{background:#dde0f6;font-weight:700;color:var(--azul-d);}
+    tbody tr.tot td{border-bottom:0;}
+    tbody tr:last-child td{border-bottom:0;}
     .ok{color:#15803d;font-weight:700;} .bad{color:#b91c1c;font-weight:700;}
-    .clausula{font-size:10px;color:#475569;max-width:100%;margin:6px 0;text-align:justify;}
-    .firmas{display:flex;gap:24px;margin-top:32px;flex-wrap:wrap;}
-    .firma{flex:1;min-width:180px;text-align:center;} .firma .linea{border-top:1px solid #475569;margin-bottom:6px;}
-    .firma .nombre{font-weight:700;font-size:11px;} .firma .cargo{font-size:10px;color:#475569;}
-    .firma .rol{font-size:10px;margin-top:2px;} .firma .base{font-size:9px;color:#94a3b8;}
-    .foot{margin-top:24px;font-size:9px;color:#94a3b8;border-top:1px solid #e2e8f0;padding-top:6px;}
-    @media print{.noprint{display:none;} body{margin:12mm;}}
-    button{background:#2e3192;color:#fff;border:0;border-radius:6px;padding:8px 16px;cursor:pointer;}
+    .clausula{font-size:10.5px;color:#475569;margin:8px 0;text-align:justify;background:#f8fafc;border:1px solid var(--linea);border-radius:8px;padding:10px 12px;}
+    .firmas{display:flex;gap:28px;margin:36px 0 8px;flex-wrap:wrap;break-inside:avoid;}
+    .firma{flex:1;min-width:200px;text-align:center;padding-top:30px;}
+    .firma .linea{border-top:1.5px solid #475569;margin-bottom:6px;}
+    .firma .nombre{font-weight:700;font-size:11.5px;} .firma .cargo{font-size:10.5px;color:#475569;margin-top:1px;}
+    .firma .ent{font-size:9.5px;color:#94a3b8;margin-top:1px;}
+    @media print{.noprint{display:none;} body{padding:0 0 14mm;} header{margin:0 0 0;}}
+    button{background:var(--azul);color:#fff;border:0;border-radius:6px;padding:8px 16px;cursor:pointer;}
   </style></head><body>
   <header>
     <h1>Anexo de Cumplimiento — Regla de Asignación Mínima Prioritaria</h1>
     <div class="sub">Art. 198.1–198.6 COOTAD · D.E. 392 · Acuerdo MEF-MEF-2026-0012-A</div>
   </header>
-  <div class="meta"><b>GAD:</b> ${config.nombreGAD || '—'} &nbsp; <b>Tipo:</b> ${config.tipo} &nbsp;
-     <b>Ejercicio:</b> ${config.anio} &nbsp; <b>Corte:</b> ${CORTES[config.corte]?.label || config.corte} &nbsp;
-     <b>Generado:</b> ${fmtFecha()}</div>
+  <div class="meta"><span><b>GAD:</b> ${config.nombreGAD || '—'}</span><span><b>Tipo:</b> ${config.tipo}</span>
+     <span><b>Ejercicio:</b> ${config.anio}</span><span><b>Corte:</b> ${CORTES[config.corte]?.label || config.corte}</span>
+     <span><b>Generado:</b> ${fmtFecha()}</span></div>
   <div class="kpi">
-    <div>Egresos no financieros [A]<b>${fmtUSD(r.anexoA.computable.devengado)}</b></div>
-    <div>Gasto computable [B]<b>${fmtUSD(r.anexoB.total.devengado)}</b></div>
+    <div class="card"><div class="lbl">Egresos no financieros [A]</div><div class="val">${fmtUSD(r.anexoA.computable.devengado)}</div></div>
+    <div class="card"><div class="lbl">Gasto computable de inversión [B]</div><div class="val">${fmtUSD(r.anexoB.total.devengado)}</div></div>
   </div>
   ${secciones}
   <h2>Certificación y Firmas de Responsabilidad</h2>
   <div class="sub">Art. 198.3 lit. d) COOTAD · Art. 6 Acuerdo MEF-MEF-2026-0012-A</div>
   <p class="clausula">${CERT_ART6}</p>
-  <div class="firmas">${firmasHTML}</div>
+  ${firmasHTML}
   <p class="noprint" style="margin-top:18px;color:#64748b;font-size:11px;">Use Ctrl/Cmd + P para imprimir o guardar como PDF si el diálogo no se abre automáticamente.</p>
   </body></html>`;
 

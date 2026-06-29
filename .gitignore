@@ -13,3 +13,7 @@ yarn-error.log*
 pnpm-debug.log*
 
 .vercel
+
+# Exportables generados localmente (no versionar)
+RAMP_*.pdf
+RAMP_*.xlsx

@@ -253,35 +253,52 @@ export default function AnexoD({ results, config, presupuesto }) {
         )}
       </div>
 
-      {/* Nota de cumplimiento de los Art. 15 y 16 del Acuerdo MEF-MEF-2026-0012-A */}
-      <div className="mt-4 rounded-lg border border-slate-300 bg-slate-50 p-4 text-xs text-slate-600">
-        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-          Nota — Art. 15 y 16 del Acuerdo MEF-MEF-2026-0012-A
+      {/* Explicación del cumplimiento de los Art. 15 y 16 según los resultados */}
+      <div
+        className={`mt-4 rounded-lg border p-4 text-xs ${
+          !s.hayDatos
+            ? 'border-slate-300 bg-slate-50 text-slate-600'
+            : s.valido
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            : 'border-rose-300 bg-rose-50 text-rose-900'
+        }`}
+      >
+        <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide opacity-70">
+          Explicación del cumplimiento — Art. 15 y 16 del Acuerdo MEF-MEF-2026-0012-A
         </div>
         <p>
-          <strong>Art. 15 (Revisión de consistencia con proyectos de inversión):</strong> este
-          anexo contrasta el gasto computable de <strong>naturaleza 7</strong> (grupos 73, 75 y 77)
-          reportado por el GAD con la información de los proyectos de inversión registrados en el{' '}
-          <strong>SIGAD</strong> (o el sistema que haga sus veces). Por cada proyecto se consigna:
-          código SENPLADES, nombre, y montos codificado, devengado y pagado al corte.
+          <strong>Art. 15:</strong> este anexo contrasta el gasto computable de{' '}
+          <strong>naturaleza 7</strong> (grupos 73, 75 y 77) de la cédula con los proyectos de
+          inversión del <strong>SIGAD</strong>. <strong>Art. 16:</strong> ese gasto no puede exceder
+          el monto agregado de los proyectos del SIGAD en ninguna fase del ciclo.
         </p>
         <p className="mt-1.5">
-          <strong>Art. 16 (Regla de consistencia):</strong> el valor reportado como gasto computable
-          de egresos de naturaleza 7 <strong>no podrá exceder el monto agregado</strong> de los
-          proyectos de inversión registrados en el SIGAD para el mismo período de corte. Cuando el
-          gasto de naturaleza 7 supere ese monto en cualquier fase del ciclo, la regla se marca como{' '}
-          <strong>INCONSISTENTE</strong> y debe corregirse antes de remitir el anexo.
-        </p>
-        <p className="mt-1.5 text-slate-500">
-          Estado actual de cumplimiento:{' '}
-          <strong className={s.valido ? 'text-emerald-700' : 'text-rose-700'}>
-            {!s.hayDatos
-              ? 'sin proyectos SIGAD registrados'
-              : s.valido
-              ? 'CONSISTENTE (cumple Art. 16)'
-              : 'INCONSISTENTE (incumple Art. 16)'}
-          </strong>
-          .
+          {!s.hayDatos ? (
+            <>
+              <strong>Resultado:</strong> aún no se registran proyectos SIGAD. El gasto de naturaleza
+              7 devengado de la cédula es <strong>{fmtUSD(s.naturaleza7?.devengado ?? s.naturaleza7Dev)}</strong>;
+              registre los proyectos de inversión para validar la consistencia exigida por el Art. 16.
+            </>
+          ) : s.valido ? (
+            <>
+              <strong>Resultado: CONSISTENTE.</strong> El gasto de naturaleza 7 devengado (
+              {fmtUSD(s.naturaleza7?.devengado ?? s.naturaleza7Dev)}) no supera el total devengado de
+              los proyectos SIGAD ({fmtUSD(s.totalSIGAD.devengado)}); por lo tanto, se{' '}
+              <strong>cumple el Art. 16</strong> en todas las fases del ciclo.
+            </>
+          ) : (
+            <>
+              <strong>Resultado: INCONSISTENTE.</strong> El gasto de naturaleza 7 supera el monto
+              agregado de los proyectos SIGAD en:{' '}
+              <strong>
+                {(s.fasesExceso || [])
+                  .map((f) => `${f} (${fmtUSD(s.excesoPorFase[f])})`)
+                  .join(', ')}
+              </strong>
+              . Se <strong>incumple el Art. 16</strong>; registre o ajuste los proyectos de inversión
+              hasta que el total SIGAD sea ≥ al gasto de naturaleza 7 en cada fase.
+            </>
+          )}
         </p>
       </div>
     </div>

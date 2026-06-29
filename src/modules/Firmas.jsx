@@ -1,32 +1,27 @@
 import React from 'react';
 import { SectionTitle } from '../components/ui.jsx';
-import { cargoEjecutivo, TIPOS_GAD } from '../constants/cortes.js';
 
 // Firmas de responsabilidad exigidas por la normativa RAMP.
 // Estos datos se incorporan a los anexos exportados (Excel / PDF / impresión).
+// Las firmas de las entidades receptoras (Art. 18) se manejan en el Anexo E.
 const ROLES = [
   {
     rol: 'financiera',
     titulo: 'Máxima Autoridad Financiera del GAD',
     base: 'Certifica la integridad, consistencia y veracidad de la información — Art. 6 Acuerdo MEF-MEF-2026-0012-A',
-    campoEntidad: false,
+    cargoPlaceholder: 'Ej. Director/a Financiero/a',
   },
   {
     rol: 'ejecutiva',
     titulo: 'Máxima Autoridad Ejecutiva del GAD',
     base: 'Certifica la integridad técnica y veracidad de la información — Art. 198.3 lit. d) COOTAD',
-    campoEntidad: false,
-    // El cargo (Alcalde/Alcaldesa o Prefecto/Prefecta) se deriva del tipo de GAD.
-    generoControl: true,
+    cargoPlaceholder: 'Ej. Alcalde / Alcaldesa / Prefecto / Prefecta',
   },
 ];
 
 // Tarjeta de una firma. Definida a nivel de módulo (NO dentro de Firmas) para que
-// React no la remonte en cada render: si se define en línea, el input pierde el
-// foco con cada tecla.
-function Campo({ rol, titulo, base, campoEntidad, generoControl, firmas, updateFirma, config, tipoLabel }) {
-  const genero = firmas[rol]?.genero || 'M';
-  const cargoDerivado = generoControl ? cargoEjecutivo(config.tipo, genero) : null;
+// React no la remonte en cada render (si se define en línea, el input pierde el foco).
+function Campo({ rol, titulo, base, cargoPlaceholder, firmas, updateFirma }) {
   return (
     <div className="card p-4">
       <div className="text-sm font-semibold text-ramp-900">{titulo}</div>
@@ -41,84 +36,28 @@ function Campo({ rol, titulo, base, campoEntidad, generoControl, firmas, updateF
             placeholder="Ej. Eco. Juan Carlos Gómez"
           />
         </div>
-
-        {generoControl ? (
-          <>
-            <div>
-              <label className="label">Género de la autoridad</label>
-              <div className="flex gap-2">
-                {[
-                  ['M', 'Masculino'],
-                  ['F', 'Femenino'],
-                ].map(([g, l]) => (
-                  <label
-                    key={g}
-                    className={`flex-1 cursor-pointer rounded-lg border px-3 py-2 text-center text-sm ${
-                      genero === g
-                        ? 'border-ramp-600 bg-ramp-50 font-semibold text-ramp-700'
-                        : 'border-slate-300 text-slate-600'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      className="sr-only"
-                      name={`genero-${rol}`}
-                      checked={genero === g}
-                      onChange={() => updateFirma(rol, 'genero', g)}
-                    />
-                    {l}
-                  </label>
-                ))}
-              </div>
-            </div>
-            <div className="sm:col-span-2">
-              <label className="label">Cargo</label>
-              <input className="input bg-slate-50 font-medium" value={cargoDerivado} readOnly />
-              <p className="mt-1 text-xs text-slate-400">
-                Se ajusta automáticamente al tipo de GAD ({tipoLabel}
-                {config.tipo === 'PROVINCIAL' ? ' → Prefecto / Prefecta' : ' → Alcalde / Alcaldesa'}
-                ) y al género seleccionado.
-              </p>
-            </div>
-          </>
-        ) : (
-          <div>
-            <label className="label">Cargo</label>
-            <input
-              className="input"
-              value={firmas[rol]?.cargo || ''}
-              onChange={(e) => updateFirma(rol, 'cargo', e.target.value)}
-              placeholder={campoEntidad ? 'Ej. Director/a Financiero/a' : ''}
-            />
-          </div>
-        )}
-
-        {campoEntidad && (
-          <div className="sm:col-span-2">
-            <label className="label">Entidad receptora</label>
-            <input
-              className="input"
-              value={firmas[rol]?.entidad || ''}
-              onChange={(e) => updateFirma(rol, 'entidad', e.target.value)}
-              placeholder="Nombre de la entidad que recibe la transferencia"
-            />
-          </div>
-        )}
+        <div>
+          <label className="label">Cargo</label>
+          <input
+            className="input"
+            value={firmas[rol]?.cargo || ''}
+            onChange={(e) => updateFirma(rol, 'cargo', e.target.value)}
+            placeholder={cargoPlaceholder}
+          />
+        </div>
       </div>
     </div>
   );
 }
 
-export default function Firmas({ presupuesto, results }) {
-  const { firmas, updateFirma, config } = presupuesto;
-  const tipoLabel = TIPOS_GAD.find((t) => t.id === config.tipo)?.label || 'Municipal';
-  const props = { firmas, updateFirma, config, tipoLabel };
+export default function Firmas({ presupuesto }) {
+  const { firmas, updateFirma } = presupuesto;
 
   return (
     <div>
       <SectionTitle
         titulo="Firmas de Responsabilidad"
-        articulo="Art. 198.3 lit. d) COOTAD · Art. 6 y 18 Acuerdo MEF-MEF-2026-0012-A"
+        articulo="Art. 198.3 lit. d) COOTAD · Art. 6 Acuerdo MEF-MEF-2026-0012-A"
       />
       <p className="mb-4 max-w-3xl text-sm text-slate-600">
         La normativa exige que la información del anexo se respalde con la certificación de
@@ -142,31 +81,15 @@ export default function Firmas({ presupuesto, results }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {ROLES.map((r) => (
-          <Campo key={r.rol} {...r} {...props} />
+          <Campo key={r.rol} {...r} firmas={firmas} updateFirma={updateFirma} />
         ))}
       </div>
 
-      {/* Firma adicional del Grupo 88 (entidad receptora) — Art. 18 */}
-      {results.tieneGrupo88 && (
-        <div className="mt-4">
-          <h3 className="mb-2 text-sm font-semibold text-slate-700">
-            Certificación adicional del Grupo 88 (Art. 18 Acuerdo MEF)
-          </h3>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Campo
-              rol="receptora88"
-              titulo="Máxima Autoridad Financiera de la Entidad Receptora"
-              base="Certifica el monto efectivamente devengado con cargo a los recursos transferidos (Art. 18)."
-              campoEntidad
-              {...props}
-            />
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
-              El Art. 18 exige una certificación suscrita por ambas máximas autoridades
-              financieras (GAD y entidad receptora). Confirme la certificación en el Anexo E.
-            </div>
-          </div>
-        </div>
-      )}
+      <p className="mt-4 max-w-3xl text-xs text-slate-500">
+        Las firmas de la certificación del <strong>Art. 18</strong> (máxima autoridad financiera de
+        cada entidad receptora) se generan en el <strong>Anexo E</strong>, una por cada entidad
+        receptora registrada.
+      </p>
     </div>
   );
 }

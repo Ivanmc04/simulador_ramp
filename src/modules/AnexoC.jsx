@@ -66,6 +66,9 @@ export default function AnexoC({ results, config }) {
         </table>
       </div>
 
+      {/* Explicación de los resultados obtenidos */}
+      <ExplicacionResultados results={results} />
+
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
           <div className="font-semibold text-slate-700">Fórmula (Art. 10 Acuerdo MEF)</div>
@@ -79,6 +82,52 @@ export default function AnexoC({ results, config }) {
           valor bruto puede consultarse en el tablero.
         </div>
       </div>
+    </div>
+  );
+}
+
+// Explicación dinámica del resultado obtenido (en función de los indicadores).
+function ExplicacionResultados({ results }) {
+  const fc = results.faseClave; // fase devengado (base de verificación)
+  const ini = results.indicadores.find((i) => i.fase === 'inicial');
+  const cod = results.indicadores.find((i) => i.fase === 'codificado');
+  const cumple = fc.cumple;
+  return (
+    <div
+      className={`mt-3 rounded-lg border p-4 text-sm ${
+        cumple ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-rose-300 bg-rose-50 text-rose-900'
+      }`}
+    >
+      <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide opacity-70">
+        Explicación de los resultados
+      </div>
+      <p>
+        En la <strong>fase devengado</strong> (base de la verificación definitiva, Art. 13-14
+        Acuerdo MEF), el indicador de cumplimiento es{' '}
+        <strong>{fmtPct(fc.indicador)}</strong> frente al umbral legal de{' '}
+        <strong>{fc.umbral}%</strong>: el gasto computable de inversión ({fmtUSD(fc.numeradorValidado)})
+        representa ese porcentaje de los egresos no financieros ({fmtUSD(fc.denominador)}).{' '}
+        {cumple ? (
+          <>
+            Por lo tanto, el GAD <strong>CUMPLE</strong> la Regla de Asignación Mínima Prioritaria,
+            con un margen de <strong>{fmtPct(Math.max(0, Math.round((fc.indicador - fc.umbral) * 100) / 100))}</strong>{' '}
+            sobre el mínimo exigido.
+          </>
+        ) : (
+          <>
+            Por lo tanto, el GAD <strong>NO CUMPLE</strong>: faltan{' '}
+            <strong>{fmtPct(fc.brecha)}</strong> (aprox. <strong>{fmtUSD(fc.brechaUSD)}</strong> de
+            gasto computable devengado adicional) para alcanzar el umbral.
+          </>
+        )}
+      </p>
+      <p className="mt-1.5 opacity-90">
+        Evolución por fase: el indicador pasa de <strong>{ini ? fmtPct(ini.indicador) : '—'}</strong>{' '}
+        en la asignación inicial a <strong>{cod ? fmtPct(cod.indicador) : '—'}</strong> en el
+        codificado y <strong>{fmtPct(fc.indicador)}</strong> en el devengado, lo que refleja cómo la
+        programación y la ejecución del gasto de inversión se acercan (o se alejan) del umbral a lo
+        largo del ciclo presupuestario.
+      </p>
     </div>
   );
 }

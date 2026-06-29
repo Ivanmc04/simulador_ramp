@@ -41,10 +41,6 @@ export default function AnexoE({ results, config, presupuesto }) {
     removeTransferencia88,
     cert88,
     toggleCert88,
-    firmas,
-    updateFirma,
-    firmasReceptoras,
-    updateFirmaReceptora,
   } = presupuesto;
 
   const totalDevengadoReceptora = transferencias88.reduce(
@@ -112,14 +108,7 @@ export default function AnexoE({ results, config, presupuesto }) {
           </button>
           <button
             className="btn-secondary"
-            onClick={() =>
-              exportarAnexo('E', results, config, {
-                transferencias88,
-                cert88,
-                firmas,
-                firmasReceptoras,
-              })
-            }
+            onClick={() => exportarAnexo('E', results, config, { transferencias88, cert88 })}
           >
             Exportar Anexo E
           </button>
@@ -403,7 +392,7 @@ export default function AnexoE({ results, config, presupuesto }) {
         )}
       </div>
 
-      {/* Texto de certificación del Art. 18 + firmas (en el mismo formulario) */}
+      {/* Texto de certificación del Art. 18 (con los nombres de las entidades) */}
       <div className="mt-4 card p-4">
         <h3 className="text-sm font-semibold text-slate-700">
           Certificación del Art. 18 — Acuerdo MEF-MEF-2026-0012-A
@@ -411,8 +400,9 @@ export default function AnexoE({ results, config, presupuesto }) {
         <p className="mt-2 rounded-lg border border-ramp-200 bg-ramp-50 p-3 text-sm leading-relaxed text-slate-700">
           En cumplimiento del <strong>Art. 18 del Acuerdo MEF-MEF-2026-0012-A</strong>, la máxima
           autoridad financiera del Gobierno Autónomo Descentralizado{' '}
-          <strong>{config.nombreGAD || '—'}</strong> y la máxima autoridad financiera de{' '}
-          {entidades.length === 1 ? 'la entidad receptora' : 'cada entidad receptora'}{' '}
+          <strong>{config.nombreGAD || '—'}</strong> y la máxima autoridad financiera{' '}
+          {entidades.length <= 1 ? 'de la entidad receptora' : 'de las entidades receptoras'}{' '}
+          <strong>{entidades.length ? entidades.join(', ') : '(registre la entidad receptora)'}</strong>{' '}
           <strong>CERTIFICAN</strong> que el monto efectivamente devengado por{' '}
           {entidades.length <= 1 ? 'la entidad receptora' : 'las entidades receptoras'} con cargo a
           los recursos transferidos del Grupo 88 asciende a{' '}
@@ -427,59 +417,20 @@ export default function AnexoE({ results, config, presupuesto }) {
           cómputo del cumplimiento.
         </p>
 
-        <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Firmas de la certificación ({1 + entidades.length})
-        </h4>
-        <div className="mt-2 grid gap-3 sm:grid-cols-2">
-          {/* Máxima autoridad financiera del GAD */}
-          <div className="rounded-lg border border-slate-200 p-3">
-            <div className="text-xs font-semibold text-ramp-900">
-              Máxima Autoridad Financiera del GAD
-            </div>
-            <div className="mt-2 grid gap-2">
-              <input
-                className="input"
-                placeholder="Nombres y apellidos"
-                value={firmas.financiera?.nombre || ''}
-                onChange={(e) => updateFirma('financiera', 'nombre', e.target.value)}
-              />
-              <input
-                className="input"
-                placeholder="Cargo"
-                value={firmas.financiera?.cargo || ''}
-                onChange={(e) => updateFirma('financiera', 'cargo', e.target.value)}
-              />
-            </div>
-          </div>
-          {/* Una firma por cada entidad receptora (Art. 18) */}
-          {entidades.map((ent) => (
-            <div key={ent} className="rounded-lg border border-slate-200 p-3">
-              <div className="text-xs font-semibold text-ramp-900">
-                Máx. Autoridad Financiera — {ent}
-              </div>
-              <div className="mt-2 grid gap-2">
-                <input
-                  className="input"
-                  placeholder="Nombres y apellidos"
-                  value={firmasReceptoras[ent]?.nombre || ''}
-                  onChange={(e) => updateFirmaReceptora(ent, 'nombre', e.target.value)}
-                />
-                <input
-                  className="input"
-                  placeholder="Cargo"
-                  value={firmasReceptoras[ent]?.cargo || ''}
-                  onChange={(e) => updateFirmaReceptora(ent, 'cargo', e.target.value)}
-                />
-              </div>
-            </div>
-          ))}
+        <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+          <strong>Firmas:</strong> en el documento exportado (Excel/PDF) se generan, en la misma
+          hoja de esta certificación, los <strong>espacios de firma</strong> en blanco — uno para la
+          máxima autoridad financiera del GAD y{' '}
+          <strong>uno por cada entidad receptora</strong> ({entidades.length} registrada
+          {entidades.length === 1 ? '' : 's'}
+          {entidades.length ? `: ${entidades.join(', ')}` : ''}) — para su firma física.
+          {entidades.length === 0 && (
+            <span className="text-amber-700">
+              {' '}
+              ⚠ Registre la entidad receptora en la tabla para generar su espacio de firma.
+            </span>
+          )}
         </div>
-        {entidades.length === 0 && (
-          <p className="mt-2 text-xs text-amber-700">
-            ⚠ Registre la <strong>entidad receptora</strong> en la tabla para habilitar su firma.
-            El Art. 18 exige una firma por cada entidad receptora.
-          </p>
-        )}
       </div>
     </div>
   );

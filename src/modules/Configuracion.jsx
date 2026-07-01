@@ -1,16 +1,20 @@
 import React from 'react';
 import { SectionTitle } from '../components/ui.jsx';
-import { CORTES, TIPOS_GAD } from '../constants/cortes.js';
+import { TIPOS_GAD, cortesDisponibles, normalizarCorte } from '../constants/cortes.js';
 import { ANIOS_DISPONIBLES, getUmbral, getUmbralInfo } from '../constants/umbrales.js';
 
 // Módulo 0 — Datos del GAD, ejercicio fiscal y corte presupuestario.
 export default function Configuracion({ config, setConfig }) {
   const set = (campo) => (e) =>
-    setConfig((c) => ({
-      ...c,
-      // El año (proveniente de un <select>) debe almacenarse como número.
-      [campo]: campo === 'anio' ? Number(e.target.value) : e.target.value,
-    }));
+    setConfig((c) => {
+      // Al cambiar el año, se normaliza el corte (la verificación excepcional
+      // 2026 sólo aplica al ejercicio 2026).
+      if (campo === 'anio') {
+        const anio = Number(e.target.value);
+        return { ...c, anio, corte: normalizarCorte(anio, c.corte) };
+      }
+      return { ...c, [campo]: e.target.value };
+    });
 
   const umbral = getUmbral(config.anio, config.corte);
   const info = getUmbralInfo(config.anio);
@@ -71,7 +75,7 @@ export default function Configuracion({ config, setConfig }) {
           <div>
             <label className="label">Corte presupuestario</label>
             <select className="input" value={config.corte} onChange={set('corte')}>
-              {Object.entries(CORTES).map(([k, v]) => (
+              {cortesDisponibles(config.anio).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v.label} ({v.meses})
                 </option>

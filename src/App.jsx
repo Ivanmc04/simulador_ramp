@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { UserButton, useUser } from '@clerk/clerk-react';
 import { usePresupuesto } from './hooks/usePresupuesto.js';
 import { useRamp } from './hooks/useRamp.js';
-import { CORTES, TIPOS_GAD } from './constants/cortes.js';
+import { CORTES, TIPOS_GAD, cortesDisponibles, normalizarCorte } from './constants/cortes.js';
 import { ANIOS_DISPONIBLES, getUmbral } from './constants/umbrales.js';
 import { exportarPaqueteCompleto, exportarPDF } from './utils/exportar.js';
 import { Logo, FranjaCOMAGA } from './components/ui.jsx';
@@ -240,11 +240,15 @@ function derivarEstados(r, config, firmas = {}) {
 // --- Pantalla de bienvenida (Módulo 0) --------------------------------------
 function Landing({ config, setConfig, onComenzar }) {
   const set = (campo) => (e) =>
-    setConfig((c) => ({
-      ...c,
-      // El año (proveniente de un <select>) debe almacenarse como número.
-      [campo]: campo === 'anio' ? Number(e.target.value) : e.target.value,
-    }));
+    setConfig((c) => {
+      // El año (proveniente de un <select>) se almacena como número; al cambiarlo
+      // se normaliza el corte (la verificación excepcional 2026 sólo aplica a 2026).
+      if (campo === 'anio') {
+        const anio = Number(e.target.value);
+        return { ...c, anio, corte: normalizarCorte(anio, c.corte) };
+      }
+      return { ...c, [campo]: e.target.value };
+    });
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-ramp-900 to-ramp-700 p-4">
@@ -319,7 +323,7 @@ function Landing({ config, setConfig, onComenzar }) {
             <div>
               <label className="label">Corte presupuestario</label>
               <select className="input" value={config.corte} onChange={set('corte')}>
-                {Object.entries(CORTES).map(([k, v]) => (
+                {cortesDisponibles(config.anio).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v.label}
                   </option>

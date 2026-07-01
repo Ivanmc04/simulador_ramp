@@ -49,6 +49,22 @@ export const CORTES = {
   },
 };
 
+// La "Verificación excepcional 2026" (EXC2026) corresponde ÚNICAMENTE al
+// ejercicio fiscal 2026 (D.T. Única del Acuerdo MEF). Para el resto de años sólo
+// aplican los cortes trimestrales y el cierre anual.
+export function cortesDisponibles(anio) {
+  const a = Number(anio);
+  return Object.entries(CORTES).filter(([k]) => k !== 'EXC2026' || a === 2026);
+}
+
+// Normaliza el corte al cambiar de año: si el corte actual no es válido para el
+// año seleccionado (p. ej. EXC2026 con año ≠ 2026), lo reemplaza por uno válido.
+export function normalizarCorte(anio, corte) {
+  const validos = cortesDisponibles(anio).map(([k]) => k);
+  if (validos.includes(corte)) return corte;
+  return Number(anio) === 2026 ? 'EXC2026' : 'ANUAL';
+}
+
 export const TIPOS_GAD = [
   { id: 'PROVINCIAL', label: 'Provincial' },
   { id: 'MUNICIPAL', label: 'Municipal' },

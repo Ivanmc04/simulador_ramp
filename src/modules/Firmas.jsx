@@ -52,8 +52,16 @@ function Campo({ titulo, base, cargoPlaceholder, nombre, cargo, onNombre, onCarg
 }
 
 export default function Firmas({ presupuesto, results }) {
-  const { firmas, updateFirma, firmasReceptoras, updateFirmaReceptora, transferencias88 } =
+  const { firmas, updateFirma, firmasReceptoras, updateFirmaReceptora, transferencias88, config } =
     presupuesto;
+  // El texto de la declaración se ata al nombre del GAD de la Configuración
+  // (misma regla que los exportables): "del GAD …" / "del Gobierno …" / "de …".
+  const nombreGAD = (config?.nombreGAD || '').trim();
+  const entidadCert = nombreGAD
+    ? /^(gad|gobierno)/i.test(nombreGAD)
+      ? `del ${nombreGAD}`
+      : `de ${nombreGAD}`
+    : 'del Gobierno Autónomo Descentralizado';
   // Entidades receptoras distintas registradas en el Anexo E (Art. 18).
   const entidades = [
     ...new Set(transferencias88.map((t) => (t.entidadReceptora || '').trim()).filter(Boolean)),
@@ -77,8 +85,8 @@ export default function Firmas({ presupuesto, results }) {
           Declaración de certificación (Art. 6 Acuerdo MEF-MEF-2026-0012-A)
         </div>
         <p className="mt-1">
-          Quienes suscribimos, en calidad de máximas autoridades financiera y ejecutiva del
-          Gobierno Autónomo Descentralizado, en ejercicio de nuestras competencias y bajo nuestra
+          Quienes suscribimos, en calidad de máximas autoridades financiera y ejecutiva{' '}
+          <strong>{entidadCert}</strong>, en ejercicio de nuestras competencias y bajo nuestra
           exclusiva responsabilidad, <strong>DECLARAMOS Y CERTIFICAMOS</strong> que la información
           contenida en el presente documento y en sus anexos es{' '}
           <strong>ÍNTEGRA, CONSISTENTE Y VERAZ</strong>; que guarda plena correspondencia con las

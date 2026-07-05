@@ -24,16 +24,28 @@ const FASES = ['inicial', 'reformas', 'codificado', 'devengado', 'pagado'];
 const fila5 = (v) => FASES.map((f) => v[f] || 0);
 const fila5USD = (v) => FASES.map((f) => fmtUSD(v[f] || 0));
 
-// Declaraciones de certificación de las autoridades (parte del formato).
-const CERT_ART6 =
-  'Quienes suscribimos, en calidad de máximas autoridades financiera y ejecutiva del Gobierno Autónomo ' +
-  'Descentralizado, en ejercicio de nuestras competencias y bajo nuestra exclusiva responsabilidad, ' +
-  'DECLARAMOS Y CERTIFICAMOS que la información contenida en el presente documento y en sus anexos es ' +
-  'ÍNTEGRA, CONSISTENTE Y VERAZ; que guarda plena correspondencia con las cédulas presupuestarias y con ' +
-  'los registros de los sistemas de administración financiera institucionales; y que ha sido elaborada de ' +
-  'conformidad con los artículos 198.1 al 198.6 del COOTAD, el Decreto Ejecutivo N.º 392 y el Acuerdo ' +
-  'Ministerial N.º MEF-MEF-2026-0012-A, para los fines de reporte, seguimiento y verificación del ' +
-  'cumplimiento de la Regla de Asignación Mínima Prioritaria ante el Ministerio de Economía y Finanzas.';
+// Declaración de certificación de las autoridades (parte del formato). El texto
+// se ata al nombre del GAD ingresado en la Configuración; si aún no se registra,
+// se usa la denominación genérica.
+function certArt6(config = {}) {
+  const n = (config.nombreGAD || '').trim();
+  // "del GAD …" / "del Gobierno …" (masculino); para otras denominaciones, "de …".
+  const entidad = n
+    ? /^(gad|gobierno)/i.test(n)
+      ? `del ${n}`
+      : `de ${n}`
+    : 'del Gobierno Autónomo Descentralizado';
+  return (
+    `Quienes suscribimos, en calidad de máximas autoridades financiera y ejecutiva ${entidad}, ` +
+    'en ejercicio de nuestras competencias y bajo nuestra exclusiva responsabilidad, ' +
+    'DECLARAMOS Y CERTIFICAMOS que la información contenida en el presente documento y en sus anexos es ' +
+    'ÍNTEGRA, CONSISTENTE Y VERAZ; que guarda plena correspondencia con las cédulas presupuestarias y con ' +
+    'los registros de los sistemas de administración financiera institucionales; y que ha sido elaborada de ' +
+    'conformidad con los artículos 198.1 al 198.6 del COOTAD, el Decreto Ejecutivo N.º 392 y el Acuerdo ' +
+    'Ministerial N.º MEF-MEF-2026-0012-A, para los fines de reporte, seguimiento y verificación del ' +
+    'cumplimiento de la Regla de Asignación Mínima Prioritaria ante el Ministerio de Economía y Finanzas.'
+  );
+}
 
 // --- Firmas de responsabilidad (lista común a PDF/HTML/Excel) -----------------
 // Estandarizadas igual que las firmas del Anexo E: cada firma muestra el nombre,
@@ -382,7 +394,7 @@ function bloqueFirmas(firmas, r, start, config) {
   const filas = [
     [celda('Certificación y Firmas de Responsabilidad', ST.seccion)],
     [celda('Art. 198.3 lit. d) COOTAD · Art. 6 Acuerdo MEF-MEF-2026-0012-A', ST.sub)],
-    [celda(CERT_ART6, ST.clausula)],
+    [celda(certArt6(config), ST.clausula)],
     [],
   ];
   const fe = bloqueEspaciosFirma(listaFirmas(firmas, r, config), start + filas.length);
@@ -775,7 +787,7 @@ export async function exportarPDF({
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(70);
-  const lineas = doc.splitTextToSize(CERT_ART6, W - 80);
+  const lineas = doc.splitTextToSize(certArt6(config), W - 80);
   doc.text(lineas, 40, y, { lineHeightFactor: 1.45 });
   y += lineas.length * 12.3 + 8;
   doc.setTextColor(30);
@@ -908,7 +920,7 @@ export function exportarHTMLImprimible(payload) {
   ${secciones}
   <h2>Certificación y Firmas de Responsabilidad</h2>
   <div class="sub">Art. 198.3 lit. d) COOTAD · Art. 6 Acuerdo MEF-MEF-2026-0012-A</div>
-  <p class="clausula">${CERT_ART6}</p>
+  <p class="clausula">${certArt6(config)}</p>
   ${firmasHTML}
   <p class="noprint" style="margin-top:18px;color:#64748b;font-size:11px;">Use Ctrl/Cmd + P para imprimir o guardar como PDF si el diálogo no se abre automáticamente.</p>
   </body></html>`;

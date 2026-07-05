@@ -131,7 +131,7 @@ function TooltipConc({ active, payload }) {
         {d.grupo} — {d.nombre}
       </div>
       <div className="flex justify-between gap-6">
-        <span className="text-slate-500">Codificado</span>
+        <span className="text-slate-500">Monto</span>
         <span className="font-medium tabular-nums">{fmtUSD(d.monto)}</span>
       </div>
       <div className="flex justify-between gap-6">
@@ -183,87 +183,53 @@ function analizarGrupos(porGrupo, fase) {
   };
 }
 
-function ConcentracionGrupos({ resumen, fase = 'codificado' }) {
-  const esDev = fase === 'devengado';
-  const a = analizarGrupos(resumen.porGrupo, fase);
-  if (!a) return null;
-  const { filas, total, hhi, nivel, cr1, cr3, n80, pctCat } = a;
-  // Para la fase devengado se contrasta la estructura con la codificada.
-  const comp = esDev ? analizarGrupos(resumen.porGrupo, 'codificado') : null;
-  const pctComputable = pctCat('computable');
-  const pctExcluido = pctCat('excluido');
-  const pctResto = pctCat('resto');
-  const baseLabel = esDev ? 'gasto devengado' : 'presupuesto codificado';
+// Recorta un texto largo para las etiquetas del eje del gráfico.
+const corto = (s, n = 20) => (String(s).length > n ? String(s).slice(0, n - 1).trimEnd() + '…' : s);
 
-  const chart = filas.slice(0, 12);
-
+// Mini-indicador compacto (dentro de cada columna de gráfico).
+function MiniStat({ k, v, color }) {
   return (
-    <div className="card p-5">
-      <h3 className="text-sm font-semibold text-slate-700">
-        {esDev
-          ? 'Concentración de la ejecución por grupo de gasto (devengado)'
-          : 'Concentración del presupuesto por grupo de gasto (codificado)'}
-      </h3>
-      <p className="mb-3 text-xs text-slate-400">
-        Participación de cada grupo del Clasificador Presupuestario sobre el{' '}
-        <strong>{baseLabel}</strong> ({fmtUSD(total)})
-        {esDev && ' — la fase devengado es la base de la verificación definitiva (Art. 13 Acuerdo MEF)'}
-        . Los montos y el acumulado (Pareto) se ven al pasar el cursor.
-      </p>
-
-      {/* Indicadores de concentración */}
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-lg border border-slate-200 p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Grupo dominante (CR-1)
-          </div>
-          <div className="mt-1 text-xl font-bold text-ramp-900">{fmtPct(cr1.pct)}</div>
-          <div className="truncate text-xs text-slate-500" title={`${cr1.grupo} — ${cr1.nombre}`}>
-            {cr1.grupo} — {cr1.nombre}
-          </div>
-        </div>
-        <div className="rounded-lg border border-slate-200 p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            3 grupos principales (CR-3)
-          </div>
-          <div className="mt-1 text-xl font-bold text-ramp-900">{fmtPct(cr3)}</div>
-          <div className="text-xs text-slate-500">del {baseLabel}</div>
-        </div>
-        <div className="rounded-lg border border-slate-200 p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Índice HHI
-          </div>
-          <div className="mt-1 text-xl font-bold" style={{ color: nivel.color }}>
-            {fmtNum(hhi, 0)}
-          </div>
-          <div className="text-xs text-slate-500">concentración {nivel.nivel.toLowerCase()}</div>
-        </div>
-        <div className="rounded-lg border border-slate-200 p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Regla 80/20 (Pareto)
-          </div>
-          <div className="mt-1 text-xl font-bold text-ramp-900">
-            {n80} <span className="text-sm font-semibold text-slate-500">de {filas.length}</span>
-          </div>
-          <div className="text-xs text-slate-500">grupos acumulan el 80%</div>
-        </div>
+    <div className="rounded-md border border-slate-100 bg-slate-50 px-2 py-1">
+      <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{k}</div>
+      <div
+        className="truncate text-xs font-semibold text-slate-700"
+        style={color ? { color } : undefined}
+        title={v}
+      >
+        {v}
       </div>
+    </div>
+  );
+}
 
-      {/* Gráfico de barras horizontales por grupo */}
-      <div style={{ width: '100%', height: chart.length * 34 + 40 }}>
+// Columna con el gráfico de una fase (programación o ejecución).
+function ColumnaConc({ titulo, sub, a }) {
+  const chart = a.filas
+    .slice(0, 10)
+    .map((f) => ({ ...f, etiqueta: `${f.grupo} · ${corto(f.nombre)}` }));
+  return (
+    <div className="rounded-lg border border-slate-200 p-3">
+      <div className="text-xs font-bold uppercase tracking-wide text-ramp-900">{titulo}</div>
+      <div className="mb-2 text-[11px] text-slate-400">{sub}</div>
+      <div className="mb-3 grid grid-cols-2 gap-1.5">
+        <MiniStat k="Dominante (CR-1)" v={`${fmtPct(a.cr1.pct)} · ${a.cr1.grupo} ${corto(a.cr1.nombre, 16)}`} />
+        <MiniStat k="CR-3" v={fmtPct(a.cr3)} />
+        <MiniStat k="HHI" v={`${fmtNum(a.hhi, 0)} · ${a.nivel.nivel.toLowerCase()}`} color={a.nivel.color} />
+        <MiniStat k="Pareto 80%" v={`${a.n80} de ${a.filas.length} grupos`} />
+      </div>
+      <div style={{ width: '100%', height: chart.length * 28 + 36 }}>
         <ResponsiveContainer>
-          <BarChart data={chart} layout="vertical" margin={{ top: 0, right: 48, left: 8, bottom: 0 }}>
-            <XAxis type="number" unit="%" domain={[0, Math.ceil(chart[0].pct / 10) * 10]} tick={{ fontSize: 11 }} />
-            <YAxis
-              type="category"
-              dataKey="etiqueta"
-              width={225}
-              interval={0}
-              tick={{ fontSize: 11 }}
+          <BarChart data={chart} layout="vertical" margin={{ top: 0, right: 42, left: 0, bottom: 0 }}>
+            <XAxis
+              type="number"
+              unit="%"
+              domain={[0, Math.ceil(chart[0].pct / 10) * 10]}
+              tick={{ fontSize: 10 }}
             />
+            <YAxis type="category" dataKey="etiqueta" width={148} interval={0} tick={{ fontSize: 10 }} />
             <Tooltip content={<TooltipConc />} cursor={{ fill: 'rgba(46,49,146,0.06)' }} />
-            <Bar dataKey="pct" barSize={16} radius={[0, 4, 4, 0]}>
-              <LabelList dataKey="pct" position="right" formatter={(v) => fmtPct(v)} fontSize={11} />
+            <Bar dataKey="pct" barSize={13} radius={[0, 4, 4, 0]}>
+              <LabelList dataKey="pct" position="right" formatter={(v) => fmtPct(v)} fontSize={10} />
               {chart.map((d, i) => (
                 <Cell key={i} fill={CAT[d.cat].color} />
               ))}
@@ -271,80 +237,135 @@ function ConcentracionGrupos({ resumen, fase = 'codificado' }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
-      {filas.length > chart.length && (
-        <p className="mt-1 text-xs text-slate-400">
-          Se grafican los {chart.length} grupos con mayor participación; el análisis considera los{' '}
-          {filas.length}.
+      {a.filas.length > chart.length && (
+        <p className="mt-1 text-[11px] text-slate-400">
+          Se grafican los {chart.length} grupos principales; el análisis considera los {a.filas.length}.
         </p>
       )}
+    </div>
+  );
+}
 
-      {/* Leyenda por categoría RAMP */}
-      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600">
+function ConcentracionGrupos({ resumen }) {
+  const cod = analizarGrupos(resumen.porGrupo, 'codificado');
+  const dev = analizarGrupos(resumen.porGrupo, 'devengado');
+  if (!cod && !dev) return null;
+  const ref = dev || cod; // fase de referencia para la conclusión RAMP
+
+  // Párrafo de análisis de una fase (se reutiliza para codificado y devengado).
+  const parrafoFase = (a, etiqueta, base) => (
+    <p className="leading-relaxed">
+      <strong>{etiqueta}:</strong> el {base} se distribuye en{' '}
+      <strong>{a.filas.length} grupos de gasto</strong>. El de mayor peso es{' '}
+      <strong>
+        {a.cr1.grupo} — {a.cr1.nombre}
+      </strong>{' '}
+      con <strong>{fmtPct(a.cr1.pct)}</strong> ({fmtUSD(a.cr1.monto)}); los tres principales
+      concentran <strong>{fmtPct(a.cr3)}</strong> y{' '}
+      {a.n80 === 1 ? 'un solo grupo acumula' : `${a.n80} grupos acumulan`} el 80% del total. El
+      índice Herfindahl-Hirschman es de <strong>{fmtNum(a.hhi, 0)} puntos</strong>: concentración{' '}
+      <strong>{a.nivel.texto}</strong>.
+    </p>
+  );
+
+  return (
+    <div className="card p-5">
+      <h3 className="text-sm font-semibold text-slate-700">
+        Concentración del presupuesto por grupo de gasto
+      </h3>
+      <p className="mb-3 text-xs text-slate-400">
+        Participación de cada grupo del Clasificador Presupuestario en la{' '}
+        <strong>programación (codificado)</strong> y en la <strong>ejecución (devengado)</strong>.
+        Los montos y el acumulado (Pareto) se ven al pasar el cursor sobre las barras.
+      </p>
+
+      {/* Gráficos lado a lado */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        {cod && (
+          <ColumnaConc titulo="Programación — codificado" sub={`Total ${fmtUSD(cod.total)}`} a={cod} />
+        )}
+        {dev && (
+          <ColumnaConc
+            titulo="Ejecución — devengado"
+            sub={`Total ${fmtUSD(dev.total)} · base de la verificación definitiva (Art. 13 Acuerdo MEF)`}
+            a={dev}
+          />
+        )}
+      </div>
+
+      {/* Leyenda compartida */}
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600">
         {Object.entries(CAT).map(([k, c]) => (
           <span key={k} className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: c.color }} />
-            {c.label}: <strong>{fmtPct(pctCat(k))}</strong>
+            {c.label}
           </span>
         ))}
       </div>
 
-      {/* Análisis dinámico */}
-      <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
-        <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+      {/* Análisis (abajo, común a los dos gráficos) */}
+      <div className="mt-4 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+        <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
           Análisis de concentración
         </div>
-        <p className="leading-relaxed">
-          El {baseLabel} se distribuye en <strong>{filas.length} grupos de gasto</strong>.
-          El grupo de mayor peso es <strong>{cr1.grupo} — {cr1.nombre}</strong> con{' '}
-          <strong>{fmtPct(cr1.pct)}</strong> ({fmtUSD(cr1.monto)}); los tres grupos principales
-          concentran <strong>{fmtPct(cr3)}</strong> y {n80 === 1 ? 'un solo grupo acumula' : `${n80} grupos acumulan`}{' '}
-          el 80% del total. El índice Herfindahl-Hirschman es de <strong>{fmtNum(hhi, 0)} puntos</strong>,
-          es decir, una concentración <strong>{nivel.texto}</strong>.
-        </p>
-        {comp && (
-          <p className="mt-2 leading-relaxed">
-            Frente a la estructura codificada, la ejecución{' '}
+        {cod && parrafoFase(cod, 'Programación (codificado)', 'presupuesto codificado')}
+        {dev && parrafoFase(dev, 'Ejecución (devengado)', 'gasto devengado')}
+        {cod && dev && (
+          <p className="leading-relaxed">
+            <strong>Comparación:</strong> frente a la estructura codificada, la ejecución{' '}
             <strong>
-              {hhi > comp.hhi + 100
+              {dev.hhi > cod.hhi + 100
                 ? 'está más concentrada'
-                : hhi < comp.hhi - 100
+                : dev.hhi < cod.hhi - 100
                 ? 'está más diversificada'
                 : 'mantiene una concentración similar'}
             </strong>{' '}
-            (HHI {fmtNum(hhi, 0)} vs. {fmtNum(comp.hhi, 0)} del codificado)
-            {cr1.grupo === comp.cr1.grupo ? (
+            (HHI {fmtNum(dev.hhi, 0)} vs. {fmtNum(cod.hhi, 0)})
+            {dev.cr1.grupo === cod.cr1.grupo ? (
               <>
-                , con el mismo grupo dominante ({cr1.grupo} — {cr1.nombre},{' '}
-                {fmtPct(cr1.pct)} vs. {fmtPct(comp.cr1.pct)} programado)
+                , con el mismo grupo dominante ({dev.cr1.grupo} — {dev.cr1.nombre}:{' '}
+                {fmtPct(dev.cr1.pct)} ejecutado vs. {fmtPct(cod.cr1.pct)} programado)
               </>
             ) : (
               <>
-                ; el grupo dominante pasa de {comp.cr1.grupo} — {comp.cr1.nombre} (
-                {fmtPct(comp.cr1.pct)} programado) a {cr1.grupo} — {cr1.nombre} (
-                {fmtPct(cr1.pct)} ejecutado)
+                ; el grupo dominante pasa de {cod.cr1.grupo} — {cod.cr1.nombre} (
+                {fmtPct(cod.cr1.pct)} programado) a {dev.cr1.grupo} — {dev.cr1.nombre} (
+                {fmtPct(dev.cr1.pct)} ejecutado)
               </>
             )}
-            . El devengado total ({fmtUSD(total)}) equivale al{' '}
-            <strong>{fmtPct((total / comp.total) * 100)}</strong> del presupuesto codificado.
+            . El devengado total ({fmtUSD(dev.total)}) equivale al{' '}
+            <strong>{fmtPct((dev.total / cod.total) * 100)}</strong> del presupuesto codificado.
           </p>
         )}
-        <p className="mt-2 leading-relaxed">
-          En términos de la RAMP, los grupos de naturaleza computable (73, 75, 77, 84 y 88)
-          representan el <strong>{fmtPct(pctComputable)}</strong> del {baseLabel}, los grupos de
-          exclusión del Art. 198.1 el <strong>{fmtPct(pctExcluido)}</strong> y los demás egresos
-          (gasto corriente y otros no computables) el <strong>{fmtPct(pctResto)}</strong>.{' '}
-          {pctComputable >= pctResto
-            ? esDev
-              ? 'La ejecución efectiva está orientada hacia el gasto computable, lo que favorece el cumplimiento de la regla en la verificación definitiva.'
-              : 'La estructura presupuestaria está orientada hacia el gasto computable, lo que favorece el cumplimiento de la regla.'
-            : esDev
-            ? 'El peso de los egresos no computables en la ejecución condiciona el indicador definitivo: priorizar el devengo de los grupos computables mejoraría el cumplimiento.'
-            : 'El peso de los egresos no computables condiciona el indicador: reorientar recursos hacia los grupos computables mejoraría el cumplimiento de la regla.'}
+        <p className="leading-relaxed">
+          <strong>Lectura RAMP:</strong> los grupos de naturaleza computable (73, 75, 77, 84 y 88)
+          representan
+          {cod && (
+            <>
+              {' '}
+              el <strong>{fmtPct(cod.pctCat('computable'))}</strong> del codificado
+            </>
+          )}
+          {cod && dev && ' y'}
+          {dev && (
+            <>
+              {' '}
+              el <strong>{fmtPct(dev.pctCat('computable'))}</strong> del devengado
+            </>
+          )}
+          ; los grupos de exclusión del Art. 198.1
+          {cod && <> el {fmtPct(cod.pctCat('excluido'))} del codificado</>}
+          {cod && dev && ' y'}
+          {dev && <> el {fmtPct(dev.pctCat('excluido'))} del devengado</>}
+          ; el resto corresponde a gasto corriente y otros egresos no computables.{' '}
+          {ref.pctCat('computable') >= ref.pctCat('resto')
+            ? 'La estructura del gasto está orientada hacia los grupos computables, lo que favorece el cumplimiento de la regla.'
+            : 'El peso de los egresos no computables condiciona el indicador: priorizar los grupos computables mejoraría el cumplimiento de la regla.'}
         </p>
-        <p className="mt-2 text-xs text-slate-500">
-          Nota: la participación de los grupos computables sobre el total es referencial y no
-          equivale al indicador RAMP, que se calcula sobre los egresos no financieros [A] y depura
-          los ítems expresamente excluidos.
+        <p className="text-xs text-slate-500">
+          Nota: la participación de los grupos computables es referencial y no equivale al
+          indicador RAMP, que se calcula sobre los egresos no financieros [A] y depura los ítems
+          expresamente excluidos.
         </p>
       </div>
     </div>
@@ -542,9 +563,8 @@ export default function Dashboard({ results, config, presupuesto }) {
         </div>
       </div>
 
-      {/* Concentración por grupo de gasto: programación (codificado) y ejecución (devengado) */}
-      <ConcentracionGrupos resumen={results.resumen} fase="codificado" />
-      <ConcentracionGrupos resumen={results.resumen} fase="devengado" />
+      {/* Concentración por grupo de gasto: gráficos juntos (codificado | devengado) y análisis abajo */}
+      <ConcentracionGrupos resumen={results.resumen} />
 
       {/* Marco normativo, consecuencias y plazos */}
       <MarcoNormativo results={results} config={config} />

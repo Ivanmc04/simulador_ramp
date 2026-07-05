@@ -100,6 +100,34 @@ export const DETALLE_EXCLUSIONES = {
   99: 'Otros Pasivos',
 };
 
+// --- Denominaciones de los grupos de gasto (Clasificador Presupuestario) -----
+// Usadas por el análisis de concentración del tablero. Cubre los grupos de
+// egresos habituales en GAD; para códigos no catalogados se muestra "Grupo NN".
+export const NOMBRES_GRUPO = {
+  51: 'Gastos en Personal',
+  52: 'Prestaciones de la Seguridad Social',
+  53: 'Bienes y Servicios de Consumo',
+  56: 'Egresos Financieros',
+  57: 'Otros Egresos Corrientes',
+  58: 'Transferencias y Donaciones Corrientes',
+  61: 'Gastos en Personal para Producción',
+  63: 'Bienes y Servicios para Producción',
+  67: 'Otros Egresos de Producción',
+  71: 'Gastos en Personal para Inversión',
+  73: 'Bienes y Servicios para Inversión',
+  75: 'Obras Públicas',
+  77: 'Otros Egresos de Inversión',
+  78: 'Transferencias y Donaciones para Inversión',
+  84: 'Bienes de Larga Duración',
+  87: 'Inversiones Financieras',
+  88: 'Transferencias o Donaciones de Capital',
+  96: 'Amortización de la Deuda Pública',
+  97: 'Pasivo Circulante',
+  98: 'Obligaciones por Ventas Anticipadas de Petróleo',
+  99: 'Otros Pasivos',
+};
+export const nombreGrupo = (g) => NOMBRES_GRUPO[g] || `Grupo ${g}`;
+
 // --- Art. 198.2: gasto COMPUTABLE (numerador) --------------------------------
 
 export const GASTO_COMPUTABLE_198_2 = {

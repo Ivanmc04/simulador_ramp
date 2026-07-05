@@ -13,6 +13,11 @@ import {
 import { SectionTitle, Stat, Semaforo, Alerta, VacioHint } from '../components/ui.jsx';
 import MarcoNormativo from '../components/MarcoNormativo.jsx';
 import { fmtUSD, fmtNum, fmtPct, fmtDec } from '../utils/formato.js';
+import {
+  nombreGrupo,
+  GRUPOS_EXCLUIDOS_198_1,
+  GASTO_COMPUTABLE_198_2,
+} from '../constants/clasificador.js';
 
 // Íconos en línea (sin dependencias) para las tarjetas estadísticas.
 const Ico = {
@@ -88,6 +93,209 @@ function ChartTooltip({ active, payload, label }) {
       <Fila k="Egresos no financieros [A]" v={fmtUSD(d.denominador)} />
       <div className="mt-1 border-t border-slate-100 pt-1">
         <Fila k="Umbral" v={`${d.umbral}%`} />
+      </div>
+    </div>
+  );
+}
+
+// =============================================================================
+//  Concentración del presupuesto por grupo de gasto
+// -----------------------------------------------------------------------------
+//  Mide cómo se distribuye el presupuesto codificado entre los grupos de gasto
+//  del Clasificador (2 dígitos) mediante indicadores estándar de concentración:
+//   · CR-1 / CR-3: participación del grupo dominante y de los 3 principales.
+//   · HHI (Herfindahl-Hirschman): suma de participaciones al cuadrado
+//     (0–10.000). <1.500 baja · 1.500–2.500 moderada · >2.500 alta.
+//   · Pareto: n.º de grupos que acumulan el 80% del presupuesto.
+// =============================================================================
+const CAT = {
+  computable: { color: '#10b981', label: 'Computable RAMP (Art. 198.2)' },
+  excluido: { color: '#f43f5e', label: 'Exclusión (Art. 198.1)' },
+  resto: { color: '#6366f1', label: 'Demás egresos (no computables)' },
+};
+const categoriaGrupo = (g) =>
+  GASTO_COMPUTABLE_198_2[g] ? 'computable' : GRUPOS_EXCLUIDOS_198_1.has(g) ? 'excluido' : 'resto';
+
+function nivelHHI(hhi) {
+  if (hhi >= 2500) return { nivel: 'ALTA', texto: 'alta — el presupuesto está concentrado en pocos grupos', color: '#f43f5e' };
+  if (hhi >= 1500) return { nivel: 'MODERADA', texto: 'moderada', color: '#f59e0b' };
+  return { nivel: 'BAJA', texto: 'baja — el presupuesto está diversificado entre varios grupos', color: '#10b981' };
+}
+
+function TooltipConc({ active, payload }) {
+  if (!active || !payload || !payload.length) return null;
+  const d = payload[0].payload;
+  return (
+    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs shadow-md">
+      <div className="mb-1 font-semibold text-ramp-900">
+        {d.grupo} — {d.nombre}
+      </div>
+      <div className="flex justify-between gap-6">
+        <span className="text-slate-500">Codificado</span>
+        <span className="font-medium tabular-nums">{fmtUSD(d.monto)}</span>
+      </div>
+      <div className="flex justify-between gap-6">
+        <span className="text-slate-500">Participación</span>
+        <span className="font-medium tabular-nums">{fmtPct(d.pct)}</span>
+      </div>
+      <div className="flex justify-between gap-6">
+        <span className="text-slate-500">Acumulado</span>
+        <span className="font-medium tabular-nums">{fmtPct(d.acum)}</span>
+      </div>
+      <div className="mt-1 border-t border-slate-100 pt-1 text-slate-500">{CAT[d.cat].label}</div>
+    </div>
+  );
+}
+
+function ConcentracionGrupos({ resumen }) {
+  const datos = Object.entries(resumen.porGrupo || {})
+    .map(([g, v]) => ({ grupo: Number(g), monto: v.codificado || 0 }))
+    .filter((d) => d.monto > 0)
+    .sort((a, b) => b.monto - a.monto);
+  const total = datos.reduce((s, d) => s + d.monto, 0);
+  if (!datos.length || total <= 0) return null;
+
+  // Participaciones, acumulado (Pareto) e índices de concentración.
+  let acum = 0;
+  const filas = datos.map((d) => {
+    const pct = (d.monto / total) * 100;
+    acum += pct;
+    return {
+      ...d,
+      pct,
+      acum,
+      nombre: nombreGrupo(d.grupo),
+      cat: categoriaGrupo(d.grupo),
+      etiqueta: `${d.grupo} · ${nombreGrupo(d.grupo)}`,
+    };
+  });
+  const hhi = Math.round(filas.reduce((s, f) => s + f.pct * f.pct, 0));
+  const nivel = nivelHHI(hhi);
+  const cr1 = filas[0];
+  const cr3 = filas.slice(0, 3).reduce((s, f) => s + f.pct, 0);
+  const n80 = filas.findIndex((f) => f.acum >= 80) + 1 || filas.length;
+  const pctCat = (cat) => filas.filter((f) => f.cat === cat).reduce((s, f) => s + f.pct, 0);
+  const pctComputable = pctCat('computable');
+  const pctExcluido = pctCat('excluido');
+  const pctResto = pctCat('resto');
+
+  const chart = filas.slice(0, 12);
+
+  return (
+    <div className="card p-5">
+      <h3 className="text-sm font-semibold text-slate-700">
+        Concentración del presupuesto por grupo de gasto
+      </h3>
+      <p className="mb-3 text-xs text-slate-400">
+        Participación de cada grupo del Clasificador Presupuestario sobre el presupuesto{' '}
+        <strong>codificado</strong> ({fmtUSD(total)}). Los montos y el acumulado (Pareto) se ven al
+        pasar el cursor.
+      </p>
+
+      {/* Indicadores de concentración */}
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-lg border border-slate-200 p-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Grupo dominante (CR-1)
+          </div>
+          <div className="mt-1 text-xl font-bold text-ramp-900">{fmtPct(cr1.pct)}</div>
+          <div className="truncate text-xs text-slate-500" title={`${cr1.grupo} — ${cr1.nombre}`}>
+            {cr1.grupo} — {cr1.nombre}
+          </div>
+        </div>
+        <div className="rounded-lg border border-slate-200 p-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            3 grupos principales (CR-3)
+          </div>
+          <div className="mt-1 text-xl font-bold text-ramp-900">{fmtPct(cr3)}</div>
+          <div className="text-xs text-slate-500">del presupuesto codificado</div>
+        </div>
+        <div className="rounded-lg border border-slate-200 p-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Índice HHI
+          </div>
+          <div className="mt-1 text-xl font-bold" style={{ color: nivel.color }}>
+            {fmtNum(hhi, 0)}
+          </div>
+          <div className="text-xs text-slate-500">concentración {nivel.nivel.toLowerCase()}</div>
+        </div>
+        <div className="rounded-lg border border-slate-200 p-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            Regla 80/20 (Pareto)
+          </div>
+          <div className="mt-1 text-xl font-bold text-ramp-900">
+            {n80} <span className="text-sm font-semibold text-slate-500">de {filas.length}</span>
+          </div>
+          <div className="text-xs text-slate-500">grupos acumulan el 80%</div>
+        </div>
+      </div>
+
+      {/* Gráfico de barras horizontales por grupo */}
+      <div style={{ width: '100%', height: chart.length * 34 + 40 }}>
+        <ResponsiveContainer>
+          <BarChart data={chart} layout="vertical" margin={{ top: 0, right: 48, left: 8, bottom: 0 }}>
+            <XAxis type="number" unit="%" domain={[0, Math.ceil(chart[0].pct / 10) * 10]} tick={{ fontSize: 11 }} />
+            <YAxis
+              type="category"
+              dataKey="etiqueta"
+              width={225}
+              interval={0}
+              tick={{ fontSize: 11 }}
+            />
+            <Tooltip content={<TooltipConc />} cursor={{ fill: 'rgba(46,49,146,0.06)' }} />
+            <Bar dataKey="pct" barSize={16} radius={[0, 4, 4, 0]}>
+              <LabelList dataKey="pct" position="right" formatter={(v) => fmtPct(v)} fontSize={11} />
+              {chart.map((d, i) => (
+                <Cell key={i} fill={CAT[d.cat].color} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      {filas.length > chart.length && (
+        <p className="mt-1 text-xs text-slate-400">
+          Se grafican los {chart.length} grupos con mayor participación; el análisis considera los{' '}
+          {filas.length}.
+        </p>
+      )}
+
+      {/* Leyenda por categoría RAMP */}
+      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-600">
+        {Object.entries(CAT).map(([k, c]) => (
+          <span key={k} className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: c.color }} />
+            {c.label}: <strong>{fmtPct(pctCat(k))}</strong>
+          </span>
+        ))}
+      </div>
+
+      {/* Análisis dinámico */}
+      <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
+        <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Análisis de concentración
+        </div>
+        <p className="leading-relaxed">
+          El presupuesto codificado se distribuye en <strong>{filas.length} grupos de gasto</strong>.
+          El grupo de mayor peso es <strong>{cr1.grupo} — {cr1.nombre}</strong> con{' '}
+          <strong>{fmtPct(cr1.pct)}</strong> ({fmtUSD(cr1.monto)}); los tres grupos principales
+          concentran <strong>{fmtPct(cr3)}</strong> y {n80 === 1 ? 'un solo grupo acumula' : `${n80} grupos acumulan`}{' '}
+          el 80% del total. El índice Herfindahl-Hirschman es de <strong>{fmtNum(hhi, 0)} puntos</strong>,
+          es decir, una concentración <strong>{nivel.texto}</strong>.
+        </p>
+        <p className="mt-2 leading-relaxed">
+          En términos de la RAMP, los grupos de naturaleza computable (73, 75, 77, 84 y 88)
+          representan el <strong>{fmtPct(pctComputable)}</strong> del presupuesto total, los grupos de
+          exclusión del Art. 198.1 el <strong>{fmtPct(pctExcluido)}</strong> y los demás egresos
+          (gasto corriente y otros no computables) el <strong>{fmtPct(pctResto)}</strong>.{' '}
+          {pctComputable >= pctResto
+            ? 'La estructura presupuestaria está orientada hacia el gasto computable, lo que favorece el cumplimiento de la regla.'
+            : 'El peso de los egresos no computables condiciona el indicador: reorientar recursos hacia los grupos computables mejoraría el cumplimiento de la regla.'}
+        </p>
+        <p className="mt-2 text-xs text-slate-500">
+          Nota: la participación de los grupos computables sobre el total es referencial y no
+          equivale al indicador RAMP, que se calcula sobre los egresos no financieros [A] y depura
+          los ítems expresamente excluidos.
+        </p>
       </div>
     </div>
   );
@@ -283,6 +491,9 @@ export default function Dashboard({ results, config, presupuesto }) {
           </ResponsiveContainer>
         </div>
       </div>
+
+      {/* Concentración del presupuesto por grupo de gasto */}
+      <ConcentracionGrupos resumen={results.resumen} />
 
       {/* Marco normativo, consecuencias y plazos */}
       <MarcoNormativo results={results} config={config} />

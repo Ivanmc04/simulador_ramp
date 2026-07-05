@@ -87,10 +87,18 @@ export function useRamp({
     const inversion = cero();
     const otros = cero();
 
+    // Agregado por grupo de gasto (2 dígitos) para el análisis de concentración
+    // del tablero: { 51: {inicial, reformas, codificado, devengado, pagado}, … }.
+    const porGrupo = {};
+
     partidas.forEach((p) => {
       sumarEn(totalEgresos, p);
       const g = getGrupo(p.codigo);
       if (GRUPOS_EXCLUIDOS_198_1.has(g)) sumarEn(exclusionesPorGrupo[g], p);
+      if (g) {
+        if (!porGrupo[g]) porGrupo[g] = cero();
+        sumarEn(porGrupo[g], p);
+      }
       const nat = g ? Math.floor(g / 10) : 0;
       if (nat === 5) sumarEn(corriente, p);
       else if (nat === 7 || nat === 8) sumarEn(inversion, p);
@@ -103,6 +111,7 @@ export function useRamp({
       corriente,
       inversion,
       otros,
+      porGrupo,
     };
 
     const totalExclusiones = cero();

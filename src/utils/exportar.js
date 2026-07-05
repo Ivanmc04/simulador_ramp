@@ -26,7 +26,14 @@ const fila5USD = (v) => FASES.map((f) => fmtUSD(v[f] || 0));
 
 // Declaraciones de certificación de las autoridades (parte del formato).
 const CERT_ART6 =
-  'Las autoridades que suscriben, en ejercicio de nuestras competencias y bajo nuestra responsabilidad, declaramos y certificamos que la información contenida en el presente anexo es íntegra, consistente y veraz, y guarda correspondencia con las cédulas presupuestarias y los registros de los sistemas financieros institucionales del Gobierno Autónomo Descentralizado.';
+  'Quienes suscribimos, en calidad de máximas autoridades financiera y ejecutiva del Gobierno Autónomo ' +
+  'Descentralizado, en ejercicio de nuestras competencias y bajo nuestra exclusiva responsabilidad, ' +
+  'DECLARAMOS Y CERTIFICAMOS que la información contenida en el presente documento y en sus anexos es ' +
+  'ÍNTEGRA, CONSISTENTE Y VERAZ; que guarda plena correspondencia con las cédulas presupuestarias y con ' +
+  'los registros de los sistemas de administración financiera institucionales; y que ha sido elaborada de ' +
+  'conformidad con los artículos 198.1 al 198.6 del COOTAD, el Decreto Ejecutivo N.º 392 y el Acuerdo ' +
+  'Ministerial N.º MEF-MEF-2026-0012-A, para los fines de reporte, seguimiento y verificación del ' +
+  'cumplimiento de la Regla de Asignación Mínima Prioritaria ante el Ministerio de Economía y Finanzas.';
 
 // --- Firmas de responsabilidad (lista común a PDF/HTML/Excel) -----------------
 // Estandarizadas igual que las firmas del Anexo E: cada firma muestra el nombre,
@@ -667,28 +674,55 @@ export async function exportarPDF({
   };
 
   // Dibuja las firmas (línea + nombre + cargo + entidad), hasta 3 por fila.
+  // Cada campo se envuelve con splitTextToSize y se apila según sus líneas
+  // reales (nada de posiciones fijas), para que los textos largos no se
+  // sobremonten entre sí ni con la firma vecina.
   const dibujarEspaciosFirma = (arr) => {
     const POR_FILA = 3;
     for (let off = 0; off < arr.length; off += POR_FILA) {
       const grupo = arr.slice(off, off + POR_FILA);
-      if (y > H - 100) nuevaPag();
-      y += 34; // espacio para firmar sobre la línea
       const colW = (W - 80) / grupo.length;
+      const anchoTexto = colW - 24;
+      // Pre-medir las líneas envueltas de cada campo.
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      const nombres = grupo.map((s) => doc.splitTextToSize(s.nombre || ' ', anchoTexto));
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      const cargos = grupo.map((s) => (s.cargo ? doc.splitTextToSize(s.cargo, anchoTexto) : []));
+      const ents = grupo.map((s) => (s.entidad ? doc.splitTextToSize(s.entidad, anchoTexto) : []));
+      // Altura del bloque = línea + campos apilados (la mayor de la fila).
+      const altura = Math.max(
+        ...grupo.map((_, i) => 14 + nombres[i].length * 10 + cargos[i].length * 9 + ents[i].length * 9)
+      );
+      const RUBRICA = 40; // espacio en blanco para firmar sobre la línea
+      if (y + RUBRICA + altura > H - 36) nuevaPag();
+      y += RUBRICA;
       grupo.forEach((s, i) => {
         const x = 40 + i * colW;
+        const cx = x + colW / 2;
         doc.setDrawColor(120);
-        doc.line(x + 10, y, x + colW - 10, y);
-        doc.setFontSize(8);
+        doc.line(x + 12, y, x + colW - 12, y);
+        let yy = y + 12;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
         doc.setTextColor(20);
-        doc.text(s.nombre || ' ', x + 10, y + 12, { maxWidth: colW - 20 });
+        doc.text(nombres[i], cx, yy, { align: 'center' });
+        yy += nombres[i].length * 10;
+        doc.setFont('helvetica', 'normal');
         doc.setFontSize(7.5);
-        doc.setTextColor(90);
-        if (s.cargo) doc.text(s.cargo, x + 10, y + 22, { maxWidth: colW - 20 });
-        doc.setTextColor(130);
-        if (s.entidad) doc.text(s.entidad, x + 10, y + 32, { maxWidth: colW - 20 });
+        if (cargos[i].length) {
+          doc.setTextColor(90);
+          doc.text(cargos[i], cx, yy, { align: 'center' });
+          yy += cargos[i].length * 9;
+        }
+        if (ents[i].length) {
+          doc.setTextColor(130);
+          doc.text(ents[i], cx, yy, { align: 'center' });
+        }
         doc.setTextColor(30);
       });
-      y += 44;
+      y += altura;
     }
   };
 
@@ -735,15 +769,15 @@ export async function exportarPDF({
   const firmasArr = listaFirmas(firmas, r, config);
   nuevaPag();
   tituloSeccion('Certificación y Firmas de Responsabilidad');
-  y += 22;
+  y += 36; // deja aire bajo el título (baseline del título = y+15)
 
   // Cláusula de certificación general (Art. 6). La del Art. 18 consta en el Anexo E.
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(70);
   const lineas = doc.splitTextToSize(CERT_ART6, W - 80);
-  doc.text(lineas, 40, y);
-  y += lineas.length * 11 + 6;
+  doc.text(lineas, 40, y, { lineHeightFactor: 1.45 });
+  y += lineas.length * 12.3 + 8;
   doc.setTextColor(30);
   dibujarEspaciosFirma(firmasArr);
 

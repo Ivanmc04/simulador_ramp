@@ -77,11 +77,17 @@ export default function Firmas({ presupuesto, results }) {
           Declaración de certificación (Art. 6 Acuerdo MEF-MEF-2026-0012-A)
         </div>
         <p className="mt-1">
-          Las autoridades que suscriben, en ejercicio de nuestras competencias y bajo nuestra
-          responsabilidad, <strong>declaramos y certificamos</strong> que la información contenida
-          en el presente anexo es <strong>íntegra, consistente y veraz</strong>, y guarda
-          correspondencia con las cédulas presupuestarias y los registros de los sistemas
-          financieros institucionales del Gobierno Autónomo Descentralizado.
+          Quienes suscribimos, en calidad de máximas autoridades financiera y ejecutiva del
+          Gobierno Autónomo Descentralizado, en ejercicio de nuestras competencias y bajo nuestra
+          exclusiva responsabilidad, <strong>DECLARAMOS Y CERTIFICAMOS</strong> que la información
+          contenida en el presente documento y en sus anexos es{' '}
+          <strong>ÍNTEGRA, CONSISTENTE Y VERAZ</strong>; que guarda plena correspondencia con las
+          cédulas presupuestarias y con los registros de los sistemas de administración financiera
+          institucionales; y que ha sido elaborada de conformidad con los artículos 198.1 al 198.6
+          del COOTAD, el Decreto Ejecutivo N.º 392 y el Acuerdo Ministerial N.º
+          MEF-MEF-2026-0012-A, para los fines de reporte, seguimiento y verificación del
+          cumplimiento de la Regla de Asignación Mínima Prioritaria ante el Ministerio de Economía
+          y Finanzas.
         </p>
       </div>
 

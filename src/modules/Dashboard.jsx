@@ -147,15 +147,15 @@ function TooltipConc({ active, payload }) {
   );
 }
 
-function ConcentracionGrupos({ resumen }) {
-  const datos = Object.entries(resumen.porGrupo || {})
-    .map(([g, v]) => ({ grupo: Number(g), monto: v.codificado || 0 }))
+// Calcula participaciones, acumulado (Pareto) e índices de concentración de una
+// fase presupuestaria (codificado, devengado, …). Devuelve null si no hay datos.
+function analizarGrupos(porGrupo, fase) {
+  const datos = Object.entries(porGrupo || {})
+    .map(([g, v]) => ({ grupo: Number(g), monto: v[fase] || 0 }))
     .filter((d) => d.monto > 0)
     .sort((a, b) => b.monto - a.monto);
   const total = datos.reduce((s, d) => s + d.monto, 0);
   if (!datos.length || total <= 0) return null;
-
-  // Participaciones, acumulado (Pareto) e índices de concentración.
   let acum = 0;
   const filas = datos.map((d) => {
     const pct = (d.monto / total) * 100;
@@ -170,26 +170,45 @@ function ConcentracionGrupos({ resumen }) {
     };
   });
   const hhi = Math.round(filas.reduce((s, f) => s + f.pct * f.pct, 0));
-  const nivel = nivelHHI(hhi);
-  const cr1 = filas[0];
-  const cr3 = filas.slice(0, 3).reduce((s, f) => s + f.pct, 0);
-  const n80 = filas.findIndex((f) => f.acum >= 80) + 1 || filas.length;
   const pctCat = (cat) => filas.filter((f) => f.cat === cat).reduce((s, f) => s + f.pct, 0);
+  return {
+    filas,
+    total,
+    hhi,
+    nivel: nivelHHI(hhi),
+    cr1: filas[0],
+    cr3: filas.slice(0, 3).reduce((s, f) => s + f.pct, 0),
+    n80: filas.findIndex((f) => f.acum >= 80) + 1 || filas.length,
+    pctCat,
+  };
+}
+
+function ConcentracionGrupos({ resumen, fase = 'codificado' }) {
+  const esDev = fase === 'devengado';
+  const a = analizarGrupos(resumen.porGrupo, fase);
+  if (!a) return null;
+  const { filas, total, hhi, nivel, cr1, cr3, n80, pctCat } = a;
+  // Para la fase devengado se contrasta la estructura con la codificada.
+  const comp = esDev ? analizarGrupos(resumen.porGrupo, 'codificado') : null;
   const pctComputable = pctCat('computable');
   const pctExcluido = pctCat('excluido');
   const pctResto = pctCat('resto');
+  const baseLabel = esDev ? 'gasto devengado' : 'presupuesto codificado';
 
   const chart = filas.slice(0, 12);
 
   return (
     <div className="card p-5">
       <h3 className="text-sm font-semibold text-slate-700">
-        Concentración del presupuesto por grupo de gasto
+        {esDev
+          ? 'Concentración de la ejecución por grupo de gasto (devengado)'
+          : 'Concentración del presupuesto por grupo de gasto (codificado)'}
       </h3>
       <p className="mb-3 text-xs text-slate-400">
-        Participación de cada grupo del Clasificador Presupuestario sobre el presupuesto{' '}
-        <strong>codificado</strong> ({fmtUSD(total)}). Los montos y el acumulado (Pareto) se ven al
-        pasar el cursor.
+        Participación de cada grupo del Clasificador Presupuestario sobre el{' '}
+        <strong>{baseLabel}</strong> ({fmtUSD(total)})
+        {esDev && ' — la fase devengado es la base de la verificación definitiva (Art. 13 Acuerdo MEF)'}
+        . Los montos y el acumulado (Pareto) se ven al pasar el cursor.
       </p>
 
       {/* Indicadores de concentración */}
@@ -208,7 +227,7 @@ function ConcentracionGrupos({ resumen }) {
             3 grupos principales (CR-3)
           </div>
           <div className="mt-1 text-xl font-bold text-ramp-900">{fmtPct(cr3)}</div>
-          <div className="text-xs text-slate-500">del presupuesto codificado</div>
+          <div className="text-xs text-slate-500">del {baseLabel}</div>
         </div>
         <div className="rounded-lg border border-slate-200 p-3">
           <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -275,20 +294,51 @@ function ConcentracionGrupos({ resumen }) {
           Análisis de concentración
         </div>
         <p className="leading-relaxed">
-          El presupuesto codificado se distribuye en <strong>{filas.length} grupos de gasto</strong>.
+          El {baseLabel} se distribuye en <strong>{filas.length} grupos de gasto</strong>.
           El grupo de mayor peso es <strong>{cr1.grupo} — {cr1.nombre}</strong> con{' '}
           <strong>{fmtPct(cr1.pct)}</strong> ({fmtUSD(cr1.monto)}); los tres grupos principales
           concentran <strong>{fmtPct(cr3)}</strong> y {n80 === 1 ? 'un solo grupo acumula' : `${n80} grupos acumulan`}{' '}
           el 80% del total. El índice Herfindahl-Hirschman es de <strong>{fmtNum(hhi, 0)} puntos</strong>,
           es decir, una concentración <strong>{nivel.texto}</strong>.
         </p>
+        {comp && (
+          <p className="mt-2 leading-relaxed">
+            Frente a la estructura codificada, la ejecución{' '}
+            <strong>
+              {hhi > comp.hhi + 100
+                ? 'está más concentrada'
+                : hhi < comp.hhi - 100
+                ? 'está más diversificada'
+                : 'mantiene una concentración similar'}
+            </strong>{' '}
+            (HHI {fmtNum(hhi, 0)} vs. {fmtNum(comp.hhi, 0)} del codificado)
+            {cr1.grupo === comp.cr1.grupo ? (
+              <>
+                , con el mismo grupo dominante ({cr1.grupo} — {cr1.nombre},{' '}
+                {fmtPct(cr1.pct)} vs. {fmtPct(comp.cr1.pct)} programado)
+              </>
+            ) : (
+              <>
+                ; el grupo dominante pasa de {comp.cr1.grupo} — {comp.cr1.nombre} (
+                {fmtPct(comp.cr1.pct)} programado) a {cr1.grupo} — {cr1.nombre} (
+                {fmtPct(cr1.pct)} ejecutado)
+              </>
+            )}
+            . El devengado total ({fmtUSD(total)}) equivale al{' '}
+            <strong>{fmtPct((total / comp.total) * 100)}</strong> del presupuesto codificado.
+          </p>
+        )}
         <p className="mt-2 leading-relaxed">
           En términos de la RAMP, los grupos de naturaleza computable (73, 75, 77, 84 y 88)
-          representan el <strong>{fmtPct(pctComputable)}</strong> del presupuesto total, los grupos de
+          representan el <strong>{fmtPct(pctComputable)}</strong> del {baseLabel}, los grupos de
           exclusión del Art. 198.1 el <strong>{fmtPct(pctExcluido)}</strong> y los demás egresos
           (gasto corriente y otros no computables) el <strong>{fmtPct(pctResto)}</strong>.{' '}
           {pctComputable >= pctResto
-            ? 'La estructura presupuestaria está orientada hacia el gasto computable, lo que favorece el cumplimiento de la regla.'
+            ? esDev
+              ? 'La ejecución efectiva está orientada hacia el gasto computable, lo que favorece el cumplimiento de la regla en la verificación definitiva.'
+              : 'La estructura presupuestaria está orientada hacia el gasto computable, lo que favorece el cumplimiento de la regla.'
+            : esDev
+            ? 'El peso de los egresos no computables en la ejecución condiciona el indicador definitivo: priorizar el devengo de los grupos computables mejoraría el cumplimiento.'
             : 'El peso de los egresos no computables condiciona el indicador: reorientar recursos hacia los grupos computables mejoraría el cumplimiento de la regla.'}
         </p>
         <p className="mt-2 text-xs text-slate-500">
@@ -492,8 +542,9 @@ export default function Dashboard({ results, config, presupuesto }) {
         </div>
       </div>
 
-      {/* Concentración del presupuesto por grupo de gasto */}
-      <ConcentracionGrupos resumen={results.resumen} />
+      {/* Concentración por grupo de gasto: programación (codificado) y ejecución (devengado) */}
+      <ConcentracionGrupos resumen={results.resumen} fase="codificado" />
+      <ConcentracionGrupos resumen={results.resumen} fase="devengado" />
 
       {/* Marco normativo, consecuencias y plazos */}
       <MarcoNormativo results={results} config={config} />

@@ -9,7 +9,7 @@
 //  Todo ocurre en el navegador.
 // =============================================================================
 import XLSXmod from 'xlsx-js-style';
-import { parseMonto } from './formato.js';
+import { parseMonto, esRotuloTotal } from './formato.js';
 import { normalizarCodigo, esCodigoEgreso } from '../constants/clasificador.js';
 
 // xlsx-js-style es CommonJS: tomar el módulo por defecto (interop Node/Vite).
@@ -259,7 +259,7 @@ function parsearTabla(filas) {
     if (!row || !row.length) continue;
     const codigoRaw = get(row, 'codigo', true);
     const descripcion = get(row, 'descripcion', true);
-    if (!codigoRaw || /total/i.test(codigoRaw) || /total/i.test(descripcion)) {
+    if (!codigoRaw || esRotuloTotal(codigoRaw) || esRotuloTotal(descripcion)) {
       ignoradas++;
       continue;
     }
@@ -288,7 +288,7 @@ function parsearReporte(filas) {
   for (const fila of filas) {
     const cells = (fila || []).map((c) => (c == null ? '' : String(c).trim())).filter((c) => c !== '');
     if (!cells.length) continue;
-    if (cells.some((c) => /total/i.test(c))) {
+    if (cells.some((c) => esRotuloTotal(c))) {
       pend = null;
       continue;
     }

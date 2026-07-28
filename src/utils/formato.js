@@ -70,6 +70,16 @@ export function parseMonto(valor) {
   return Number.isFinite(n) ? n : 0;
 }
 
+/**
+ * Detecta rótulos de fila de TOTAL/SUBTOTAL («Totales=>», «TOTAL GENERAL»,
+ * «Subtotal Grupo 51»…). Anclado al INICIO del texto para no confundir
+ * descripciones de partida que CONTIENEN la palabra, p. ej.
+ * «ADQUISICION DE ESTACION TOTAL Y NIVEL» (equipo topográfico) es una partida
+ * real, no una fila de totales. Admite símbolos/espacios previos («=> Total»).
+ */
+const RE_ROTULO_TOTAL = /^[^0-9a-záéíóúñü]*(?:sub)?total(?:es)?\b/i;
+export const esRotuloTotal = (s) => RE_ROTULO_TOTAL.test(String(s || ''));
+
 /** Fecha legible es-EC. */
 export function fmtFecha(d = new Date()) {
   return new Intl.DateTimeFormat('es-EC', {

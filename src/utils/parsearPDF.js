@@ -8,7 +8,7 @@
 //  reconocer líneas con código presupuestario y valores. El parseo es
 //  heurístico: siempre se muestra una previsualización antes de importar.
 // =============================================================================
-import { parseMonto } from './formato.js';
+import { parseMonto, esRotuloTotal } from './formato.js';
 import { normalizarCodigo, esCodigoEgreso } from '../constants/clasificador.js';
 import { sanearCoherencia } from './parsearExcel.js';
 
@@ -229,7 +229,7 @@ export function parsearTextoPDF(paginas) {
   let ignoradas = 0;
 
   for (const linea of paginas.flat()) {
-    if (/total/i.test(linea)) {
+    if (esRotuloTotal(linea)) {
       pend = null;
       sinDesc = null;
       continue;

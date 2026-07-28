@@ -186,13 +186,14 @@ function analizarGrupos(porGrupo, fase) {
 // Recorta un texto largo para las etiquetas del eje del gráfico.
 const corto = (s, n = 20) => (String(s).length > n ? String(s).slice(0, n - 1).trimEnd() + '…' : s);
 
-// Mini-indicador compacto (dentro de cada columna de gráfico).
+// Mini-indicador compacto (dentro de cada columna de gráfico). El valor se
+// envuelve (no se trunca) para que el dato completo quede siempre visible.
 function MiniStat({ k, v, color }) {
   return (
     <div className="rounded-md border border-slate-100 bg-slate-50 px-2 py-1">
       <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{k}</div>
       <div
-        className="truncate text-xs font-semibold text-slate-700"
+        className="break-words text-xs font-semibold leading-snug text-slate-700"
         style={color ? { color } : undefined}
         title={v}
       >
@@ -458,7 +459,7 @@ export default function Dashboard({ results, config, presupuesto }) {
         const total = R.presupuestoTotal.codificado || 0;
         const pct = (x) => (total > 0 ? `${fmtDec((x / total) * 100)}% del total` : '—');
         return (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
             <Stat label="Partidas" value={fmtNum(R.numPartidas, 0)} moneda={false} sub="ítems del presupuesto" accent="bg-comaga-azul" centrado />
             <Stat label="Presupuesto total" value={total} sub="codificado" accent="bg-ramp-700" icon={Ico.billete} />
             <Stat label="Gasto corriente" value={R.corriente.codificado} sub={pct(R.corriente.codificado)} accent="bg-comaga-naranja" icon={Ico.recibo} />

@@ -153,7 +153,7 @@ function TablaPartidas({ presupuesto, via }) {
                           </span>
                         )}
                         <input
-                          className="input w-24"
+                          className="input w-24 py-1"
                           value={p.codigo}
                           placeholder="73.02.04"
                           onChange={(e) => updatePartida(p.id, 'codigo', e.target.value)}
@@ -175,9 +175,10 @@ function TablaPartidas({ presupuesto, via }) {
                         </div>
                       ) : null}
                     </td>
-                    <td className="td">
+                    {/* La descripción absorbe el ancho sobrante de la tabla */}
+                    <td className="td w-full">
                       <input
-                        className="input min-w-[200px]"
+                        className="input w-full min-w-[180px] py-1"
                         value={p.descripcion}
                         placeholder="Detalle del gasto"
                         onChange={(e) =>
@@ -192,7 +193,7 @@ function TablaPartidas({ presupuesto, via }) {
                       return (
                         <td key={campo} className="td text-right">
                           <NumberInput
-                            className={`input w-28 text-right ${
+                            className={`input w-28 py-1 text-right ${
                               malo ? 'border-rose-500 bg-rose-50 text-rose-700' : ''
                             }`}
                             value={p[campo]}
@@ -234,12 +235,14 @@ function LeyendaClasificacion() {
     ['gris', 'FUERA DE BASE', 'Excluido del denominador por Art. 198.1: egresos financieros y de deuda/pasivos (grupos 56, 87, 96, 97, 98, 99). No es un error.'],
     ['rojo', 'EXCLUIDO', 'Ítem del Grupo 73 expresamente prohibido (73.02.05/21/48/49). Art. 198.2.'],
   ];
+  // Plegada por defecto para ceder el espacio vertical a la tabla de partidas;
+  // <details> nativo, sin estado adicional.
   return (
-    <div className="mb-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-      <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
-        ¿Qué significa cada clasificación?
-      </div>
-      <div className="grid gap-1.5 sm:grid-cols-2">
+    <details className="mb-2 rounded-lg border border-slate-200 bg-slate-50">
+      <summary className="cursor-pointer select-none px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 hover:text-slate-700">
+        ¿Qué significa cada clasificación? (ver leyenda)
+      </summary>
+      <div className="grid gap-1.5 px-3 pb-3 sm:grid-cols-2">
         {items.map(([tono, texto, desc]) => (
           <div key={texto} className="flex items-start gap-2 text-xs text-slate-600">
             <span className="mt-0.5 flex-none">
@@ -249,7 +252,7 @@ function LeyendaClasificacion() {
           </div>
         ))}
       </div>
-    </div>
+    </details>
   );
 }
 

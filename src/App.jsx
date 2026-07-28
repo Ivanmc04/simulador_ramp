@@ -172,9 +172,10 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Contenido */}
-      <main className="flex-1 overflow-x-hidden p-6">
-        <div className="mx-auto max-w-6xl">
+      {/* Contenido: ancho completo (hasta 2xl) para que las tablas de la cédula
+          y los anexos muestren todas sus columnas sin recortes. */}
+      <main className="flex-1 overflow-x-hidden p-4 xl:p-5">
+        <div className="mx-auto w-full max-w-screen-2xl">
           {activo === 'config' && <Configuracion config={config} setConfig={setConfig} />}
           {activo === 'carga' && <CargaDatos presupuesto={presupuesto} />}
           {activo === 'anexoA' && <AnexoA results={results} config={config} />}

@@ -82,28 +82,34 @@ export function SectionTitle({ titulo, articulo, children }) {
   );
 }
 
-/** Tarjeta de dato estadístico, con barra de acento de color e ícono opcional. */
+/**
+ * Tarjeta de dato estadístico, con barra de acento de color e ícono opcional.
+ * Sin overflow-hidden: los montos largos ($18.519.413,64) se envuelven a una
+ * segunda línea en vez de quedar recortados por el borde de la tarjeta.
+ */
 export function Stat({ label, value, sub, accent = 'bg-ramp-600', icon = null, moneda = true, centrado = false }) {
   const valor = moneda ? fmtUSD(value) : value;
   if (centrado)
     return (
-      <div className="card relative flex flex-col items-center justify-center overflow-hidden p-4 text-center transition hover:shadow-md">
-        <span className={`absolute inset-y-0 left-0 w-1 ${accent}`} />
+      <div className="card relative flex min-w-0 flex-col items-center justify-center p-3 text-center transition hover:shadow-md">
+        <span className={`absolute inset-y-0 left-0 w-1 rounded-l-xl ${accent}`} />
         <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</div>
-        <div className="my-1 text-3xl font-bold tabular-nums text-ramp-900">{valor}</div>
+        <div className="my-1 break-words text-2xl font-bold leading-tight tabular-nums text-ramp-900">{valor}</div>
         {sub && <div className="text-xs text-slate-400">{sub}</div>}
       </div>
     );
   return (
-    <div className="card group relative overflow-hidden p-4 transition hover:shadow-md">
-      <span className={`absolute inset-y-0 left-0 w-1 ${accent}`} />
+    <div className="card group relative min-w-0 p-3 transition hover:shadow-md">
+      <span className={`absolute inset-y-0 left-0 w-1 rounded-l-xl ${accent}`} />
       <div className="flex items-start justify-between gap-2 pl-1.5">
         <div className="text-[11px] font-semibold uppercase leading-tight tracking-wide text-slate-500">
           {label}
         </div>
         {icon && <div className="flex-none text-slate-300 transition group-hover:text-slate-400">{icon}</div>}
       </div>
-      <div className="mt-1.5 pl-1.5 text-2xl font-bold tabular-nums text-ramp-900">{valor}</div>
+      <div className="mt-1 min-w-0 break-words pl-1.5 text-xl font-bold leading-tight tabular-nums text-ramp-900">
+        {valor}
+      </div>
       {sub && <div className="mt-0.5 pl-1.5 text-xs text-slate-400">{sub}</div>}
     </div>
   );

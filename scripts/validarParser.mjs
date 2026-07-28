@@ -49,6 +49,11 @@ const casos = [
   // GAD Guano: encabezado con celdas combinadas (inicial sin encabezado, nombre
   // del ítem en otra columna). refinarMapa debe recuperar inicial y descripción.
   { f: 'CEDULA DE GASTOS 2026 GAD-GUANO.xls', minPart: 500, modo: 'tabla', subtot: true, inicialMin: 1000000, descTexto: true },
+  // Cédula RAMP II Trim 2026: la partida "ADQUISICION DE ESTACION TOTAL Y
+  // NIVEL" (equipo topográfico, $30.000) contiene la palabra "total" y NO debe
+  // descartarse como fila de totales; el codificado debe cuadrar al centavo.
+  { f: 'II TRIMESTRE 2026 - RAMP.xlsx', minPart: 550, modo: 'tabla', subtot: true,
+    totalCodificado: 18519413.64, contieneDesc: 'ESTACION TOTAL' },
 ];
 console.log('\n===== Cédulas reales (Ejemplos/) =====');
 for (const c of casos) {
@@ -76,6 +81,18 @@ for (const c of casos) {
     const conTexto = res.partidas.slice(0, 40).filter((p) => /[A-Za-zÁ-Úá-úÑñ]/.test(p.descripcion || '')).length;
     check(`  ${c.f}: descripción es texto real (no subcódigo)`, conTexto >= 30);
   }
+  if (c.totalCodificado != null) {
+    const sumCod = res.partidas.reduce((s, p) => s + (p.codificado || 0), 0);
+    check(
+      `  ${c.f}: total codificado = ${c.totalCodificado.toLocaleString('es-EC')} (al centavo)`,
+      Math.abs(sumCod - c.totalCodificado) < 0.01
+    );
+  }
+  if (c.contieneDesc)
+    check(
+      `  ${c.f}: conserva la partida "${c.contieneDesc}"`,
+      res.partidas.some((p) => (p.descripcion || '').includes(c.contieneDesc))
+    );
 }
 
 // ----- PDF e-SIGEF "por funciones": código concatenado largo (GAD Baños) -----
